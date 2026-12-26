@@ -110,13 +110,13 @@ export default function Projects() {
           className="flex flex-wrap items-end justify-between gap-6"
         >
           <div>
-            <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">02 · Projects</p>
+            <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">03 · Projects</p>
             <h2 className="font-display mt-3 text-4xl font-bold sm:text-5xl">
               Things I've <span className="gradient-text">built</span>
             </h2>
           </div>
           <a
-            href={`https://github.com/${profile.githubStatsUser}`}
+            href="https://github.com/MayankServers"
             target="_blank"
             rel="noopener noreferrer"
             className="btn-glow btn-secondary flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm text-white"
@@ -131,6 +131,53 @@ export default function Projects() {
             <TiltCard key={p.title} project={p} index={i} />
           ))}
         </div>
+
+        {/* Featured spotlight — first active project gets a wide banner treatment */}
+        <motion.div
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-60px' }}
+          transition={{ duration: 0.9 }}
+          className="glass glow-border relative mt-6 overflow-hidden rounded-3xl p-8 md:p-10"
+        >
+          <div
+            className="pointer-events-none absolute inset-0 opacity-60"
+            style={{ background: 'radial-gradient(ellipse 60% 80% at 85% 20%, rgba(139,61,255,0.14), transparent 60%), radial-gradient(ellipse 40% 60% at 10% 90%, rgba(36,168,255,0.1), transparent 60%)' }}
+            aria-hidden="true"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-6">
+            <div className="max-w-lg">
+              <p className="text-xs tracking-[0.3em] text-[#b26bff] uppercase">Featured work</p>
+              <h3 className="font-display mt-2 text-2xl font-bold text-white sm:text-3xl">
+                {activeProjects[0]?.title}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-[#c9c3e8]/85">{activeProjects[0]?.description}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {activeProjects[0]?.tech.map((t) => (
+                  <span key={t} className="rounded-full border border-[#8b3dff]/30 bg-[#8b3dff]/8 px-3 py-1 text-xs text-[#c9c3e8]">{t}</span>
+                ))}
+              </div>
+              <a
+                href={activeProjects[0]?.links?.[0]?.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-glow btn-primary mt-6 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm text-white"
+              >
+                <Github size={15} />
+                {activeProjects[0]?.links?.[0]?.label}
+              </a>
+            </div>
+            {/* Decorative orbital emblem */}
+            <div className="hidden md:block" aria-hidden="true">
+              <div className="relative flex h-36 w-36 items-center justify-center">
+                <span className="absolute inset-0 rounded-full border border-[#8b3dff]/25" />
+                <span className="absolute inset-3 rounded-full border border-[#24a8ff]/20" />
+                <span className="absolute inset-0 rounded-full border-t-2 border-[#8b3dff]/70" style={{ animation: 'orbit-spin 6s linear infinite' }} />
+                <span className="font-display text-2xl font-bold gradient-text">SSL</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
 
         <motion.h3
           initial={{ opacity: 0 }}
