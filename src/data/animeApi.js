@@ -1,8 +1,10 @@
 // Poster + synopsis lookups from AniList's public GraphQL API.
 
-const CACHE_KEY = 'anime-meta-anilist-v1'
-const TTL = 7 * 24 * 60 * 60 * 1000 // 7 days
+const CACHE_KEY = 'anime-meta-anilist-v2'
+const TTL = 30 * 24 * 60 * 60 * 1000 // 30 days
+const MISS_TTL = 24 * 60 * 60 * 1000 // 1 day
 const API_URL = 'https://graphql.anilist.co'
+const BACKEND_URL = import.meta.env.VITE_ANIME_API_URL || null
 const QUERY = `
   query ($search: String) {
     Page(page: 1, perPage: 5) {
@@ -37,6 +39,26 @@ function writeCache(meta) {
   }
 }
 
+function cleanDescription(description) {
+  if (!description) return null
+  const withBreaks = description.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|li)\s*>/gi, '\n\n')
+  const parsed = new DOMParser().parseFromString(withBreaks, 'text/html')
+  return parsed.body.textContent?.replace(/\n{3,}/g, '\n\n').trim() || null
+}
+
+function toMetadata(item) {
+  return {
+    poster: item.coverImage?.extraLarge || item.coverImage?.large || item.coverImage?.medium || null,
+    score: item.averageScore ? (item.averageScore / 10).toFixed(1) : null,
+    year: item.seasonYear || null,
+    synopsis: cleanDescription(item.description),
+    anilistId: item.id || null,
+    url: item.siteUrl || null,
+    episodes: item.episodes || null,
+    studios: (item.studios?.nodes || []).map((studio) => studio.name).slice(0, 2),
+  }
+}
+
 let inflight = new Map()
 let queue = []
 let active = 0
@@ -68,35 +90,45 @@ async function pacedFetch(payload) {
   }
 }
 
+async function lookupBackend(title) {
+  const url = new URL(BACKEND_URL, window.location.origin)
+  url.searchParams.set('title', title)
+  const res = await fetch(url)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Anime API HTTP ${res.status}`)
+  const metadata = await res.json()
+  return { ...metadata, synopsis: cleanDescription(metadata.synopsis) }
+}
+
+async function lookupAniList(title) {
+  const json = await pacedFetch({ query: QUERY, variables: { search: title } })
+  const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const items = json?.data?.Page?.media || []
+  const titleVariants = (candidate) =>
+    [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
+      .filter(Boolean)
+      .map((candidateTitle) => candidateTitle.toLowerCase().replace(/[^a-z0-9]/g, ''))
+  const exactMatch = items.find((candidate) =>
+    titleVariants(candidate).some((candidateTitle) => candidateTitle === normalizedTitle)
+  )
+  const item = exactMatch || items.find((candidate) =>
+    titleVariants(candidate).some((candidateTitle) => candidateTitle.startsWith(normalizedTitle))
+  )
+  return item ? toMetadata(item) : null
+}
+
 async function lookup(title) {
   const hit = readCache()[title]
-  if (hit && Date.now() - hit.t < TTL) return hit.d
+  if (hit) {
+    const ttl = hit.d ? TTL : MISS_TTL
+    if (Date.now() - hit.t < ttl) return hit.d
+  }
 
   if (inflight.has(title)) return inflight.get(title)
 
   const p = (async () => {
     try {
-      const json = await pacedFetch({ query: QUERY, variables: { search: title } })
-      const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
-      const items = json?.data?.Page?.media || []
-      const item = items.find((candidate) =>
-        [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
-          .filter(Boolean)
-          .some((candidateTitle) =>
-            candidateTitle.toLowerCase().replace(/[^a-z0-9]/g, '') === normalizedTitle
-          )
-      ) || items[0]
-      if (!item) return null
-      return {
-        poster: item.coverImage?.extraLarge || item.coverImage?.large || item.coverImage?.medium || null,
-        score: item.averageScore ? (item.averageScore / 10).toFixed(1) : null,
-        year: item.seasonYear || null,
-        synopsis: item.description || null,
-        anilistId: item.id || null,
-        url: item.siteUrl || null,
-        episodes: item.episodes || null,
-        studios: (item.studios?.nodes || []).map((s) => s.name).slice(0, 2),
-      }
+      return BACKEND_URL ? await lookupBackend(title) : await lookupAniList(title)
     } finally {
       inflight.delete(title)
     }
@@ -104,11 +136,9 @@ async function lookup(title) {
   inflight.set(title, p)
 
   const result = await p
-  if (result) {
-    const cache = readCache()
-    cache[title] = { t: Date.now(), d: result }
-    writeCache(cache)
-  }
+  const cache = readCache()
+  cache[title] = { t: Date.now(), d: result }
+  writeCache(cache)
   return result
 }
 

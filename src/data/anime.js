@@ -1,5 +1,5 @@
 // The original collection, expanded with distinct series from the supplied
-// watch history. Posters and metadata are fetched from AniList and cached.
+// watch history. Posters and metadata are loaded on demand from AniList and cached.
 
 export const anime = [
   { title: 'Naruto', genres: ['Action', 'Adventure', 'Shounen'] },
@@ -127,6 +127,8 @@ export const anime = [
   { title: 'Sentenced to Be a Hero', genres: ['Fantasy', 'Action'] },
   { title: 'No Longer Allowed in Another World', genres: ['Isekai', 'Fantasy', 'Comedy'] },
   { title: 'I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability', genres: ['Isekai', 'Fantasy', 'Action'] },
-].map((a) => ({ ...a, status: 'Watched' }))
+]
+  .map((a) => ({ ...a, status: 'Watched' }))
+  .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
 
 export const animeGenres = [...new Set(anime.flatMap((a) => a.genres))].sort()

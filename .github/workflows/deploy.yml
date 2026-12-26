@@ -35,6 +35,8 @@ jobs:
         run: npm ci
 
       - name: Build site
+        env:
+          VITE_ANIME_API_URL: ${{ vars.VITE_ANIME_API_URL }}
         run: npm run build
 
       - name: Upload Pages artifact

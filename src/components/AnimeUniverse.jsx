@@ -1,15 +1,29 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, X, Star, Clapperboard, Tv, CalendarDays } from 'lucide-react'
 import { anime, animeGenres } from '../data/anime.js'
 import { fetchAnimeMetadata } from '../data/animeApi.js'
 
-const Poster = forwardRef(function Poster({ item, meta, onOpen }, ref) {
+function Poster({ item, meta, onOpen, onMetadata }) {
   const [imageFailed, setImageFailed] = useState(false)
+  const cardRef = useRef(null)
+
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card) return undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        onMetadata(item.title)
+        observer.disconnect()
+      }
+    }, { rootMargin: '300px' })
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [item.title, onMetadata])
 
   return (
     <motion.button
-      ref={ref}
+      ref={cardRef}
       layout
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -49,7 +63,7 @@ const Poster = forwardRef(function Poster({ item, meta, onOpen }, ref) {
       <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/0 transition-all duration-300 group-hover:ring-[#8b3dff]/60 group-hover:shadow-[0_0_28px_rgba(139,61,255,0.3)]" />
     </motion.button>
   )
-})
+}
 
 function DetailModal({ entry, onClose }) {
   const [imageFailed, setImageFailed] = useState(false)
@@ -145,7 +159,7 @@ function DetailModal({ entry, onClose }) {
           )}
 
           {entry.synopsis && (
-            <p className="mt-4 text-sm leading-relaxed text-[#c9c3e8]/85">{entry.synopsis}</p>
+            <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-[#c9c3e8]/85">{entry.synopsis}</p>
           )}
 
           {entry.studios?.length > 0 && (
@@ -173,27 +187,11 @@ export default function AnimeUniverse() {
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('All')
   const [selected, setSelected] = useState(null)
-  const gridRef = useRef(null)
 
-  // Lazily fetch metadata only when the section scrolls into view
-  useEffect(() => {
-    const el = gridRef.current
-    if (!el) return undefined
-    let started = false
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !started) {
-          started = true
-          fetchAnimeMetadata(anime.map((a) => a.title), (title, meta) => {
-            setMetaMap((prev) => ({ ...prev, [title]: meta }))
-          })
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '200px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
+  const requestMetadata = useCallback((title) => {
+    fetchAnimeMetadata([title], (fetchedTitle, meta) => {
+      setMetaMap((prev) => ({ ...prev, [fetchedTitle]: meta }))
+    })
   }, [])
 
   const filtered = useMemo(() => {
@@ -253,7 +251,7 @@ export default function AnimeUniverse() {
         </div>
 
         {/* Poster gallery */}
-        <div ref={gridRef} className="mt-8">
+        <div className="mt-8">
           {filtered.length === 0 ? (
             <p className="py-16 text-center text-sm text-[#c9c3e8]/60">
               No titles match your search.
@@ -262,7 +260,13 @@ export default function AnimeUniverse() {
             <motion.div layout className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               <AnimatePresence mode="popLayout">
                 {filtered.map((a) => (
-                  <Poster key={a.title} item={a} meta={metaMap[a.title]} onOpen={setSelected} />
+                  <Poster
+                    key={a.title}
+                    item={a}
+                    meta={metaMap[a.title]}
+                    onOpen={setSelected}
+                    onMetadata={requestMetadata}
+                  />
                 ))}
               </AnimatePresence>
             </motion.div>
