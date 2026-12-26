@@ -165,7 +165,7 @@ export default function GitHubSection() {
           className="flex flex-wrap items-end justify-between gap-6"
         >
           <div>
-            <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">03 · GitHub</p>
+            <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">05 · GitHub</p>
             <h2 className="font-display mt-3 text-4xl font-bold sm:text-5xl">
               Developer <span className="gradient-text">command center</span>
             </h2>

@@ -134,7 +134,7 @@ export default function Contact() {
             <Mail size={34} className="text-white drop-shadow-[0_0_10px_rgba(179,107,255,0.8)]" />
           </div>
 
-          <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">04 · Contact</p>
+          <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">07 · Contact</p>
           <h2 className="font-display mt-3 text-4xl font-bold sm:text-6xl">
             Let's <span className="gradient-text">Connect!</span>
           </h2>

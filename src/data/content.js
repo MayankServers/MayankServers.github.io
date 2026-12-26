@@ -15,7 +15,7 @@ export const profile = {
     { value: '2', label: 'Active Projects' },
   ],
   email: 'contact@mayank.is-a.dev',
-  github: 'https://github.com/is-cool-me',
+  github: 'https://github.com/MayankServers',
   githubStatsUser: 'LightHostingFree',
   discordUrl: 'https://discord.com/users/mayank.dev',
   discordHandle: 'mayank.dev',

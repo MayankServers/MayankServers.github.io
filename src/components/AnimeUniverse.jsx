@@ -197,7 +197,7 @@ export default function AnimeUniverse() {
           viewport={{ once: true, margin: '-80px' }}
           transition={{ duration: 0.8 }}
         >
-          <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">05 · Anime Universe</p>
+          <p className="text-sm tracking-[0.3em] text-[#24a8ff] uppercase">06 · Anime Universe</p>
           <h2 className="font-display mt-3 text-4xl font-bold sm:text-5xl">
             My <span className="gradient-text">watched collection</span>
           </h2>

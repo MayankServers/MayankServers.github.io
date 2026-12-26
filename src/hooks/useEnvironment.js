@@ -49,43 +49,6 @@ export function usePrefersReducedMotion() {
   return reduced
 }
 
-export function useIsMobile() {
-  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
-  useEffect(() => {
-    const handler = () => setMobile(window.innerWidth < 768)
-    window.addEventListener('resize', handler)
-    return () => window.removeEventListener('resize', handler)
-  }, [])
-  return mobile
-}
-
-export function useWebGLAvailable() {
-  const [ok] = useState(() => {
-    try {
-      const canvas = document.createElement('canvas')
-      return !!(window.WebGLRenderingContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')))
-    } catch {
-      return false
-    }
-  })
-  return ok
-}
-
-// Returns true while the referenced element is on screen
-export function useOnScreen(ref, margin = '100px') {
-  const [visible, setVisible] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return undefined
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
-      rootMargin: margin,
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref, margin])
-  return visible
-}
-
 // True when the tab is hidden
 export function usePageVisible() {
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || !document.hidden)

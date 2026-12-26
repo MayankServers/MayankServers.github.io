@@ -37,7 +37,7 @@ const KNOWN_LANG_COLORS = {
   HTML: '#e34c26',
   CSS: '#563d7c',
   Shell: '#89e051',
-  Jupyter Notebook: '#DA5B0B',
+  'Jupyter Notebook': '#DA5B0B',
   Go: '#00ADD8',
   Rust: '#dea584',
   Java: '#b0722c',
