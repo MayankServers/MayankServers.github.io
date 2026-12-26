@@ -2,7 +2,9 @@ import { anime } from '../src/data/anime.js'
 
 const API_URL = 'https://graphql.anilist.co'
 const CACHE_SECONDS = 30 * 24 * 60 * 60
-const MISS_CACHE_SECONDS = 24 * 60 * 60
+const KV_REST_API_URL = process.env.KV_REST_API_URL
+const KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN
+const KV_KEY_PREFIX = 'anime-meta:v1:'
 const TITLES = new Set(anime.map((item) => item.title))
 const QUERY = `
   query ($search: String, $id: Int) {
@@ -35,6 +37,63 @@ function metadata(item) {
   }
 }
 
+async function kvCommand(command) {
+  if (!KV_REST_API_URL || !KV_REST_API_TOKEN) {
+    if (KV_REST_API_URL || KV_REST_API_TOKEN) {
+      throw new Error('Both KV_REST_API_URL and KV_REST_API_TOKEN must be configured')
+    }
+    return null
+  }
+
+  const response = await fetch(KV_REST_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${KV_REST_API_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(command),
+  })
+  if (!response.ok) throw new Error(`Vercel KV returned HTTP ${response.status}`)
+
+  const payload = await response.json()
+  if (payload.error) throw new Error('Vercel KV command failed')
+  return payload.result
+}
+
+function cacheKey(title) {
+  return `${KV_KEY_PREFIX}${encodeURIComponent(title.toLowerCase())}`
+}
+
+async function readCachedMetadata(title) {
+  try {
+    const cached = await kvCommand(['GET', cacheKey(title)])
+    if (cached === null) return null
+
+    const value = JSON.parse(cached)
+    if (!value || typeof value !== 'object' || !Array.isArray(value.studios)) {
+      throw new Error('Invalid metadata in Vercel KV')
+    }
+    return value
+  } catch (error) {
+    console.error('Failed to read anime metadata from Vercel KV:', error)
+    return null
+  }
+}
+
+async function writeCachedMetadata(title, value) {
+  try {
+    await kvCommand([
+      'SET',
+      cacheKey(title),
+      JSON.stringify(value),
+      'EX',
+      CACHE_SECONDS,
+    ])
+  } catch (error) {
+    console.error('Failed to write anime metadata to Vercel KV:', error)
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
 
@@ -51,6 +110,15 @@ export default async function handler(req, res) {
   const animeEntry = anime.find((item) => item.title === title)
 
   try {
+    const cachedMetadata = await readCachedMetadata(title)
+    if (cachedMetadata) {
+      res.setHeader(
+        'Cache-Control',
+        `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS}`
+      )
+      return res.status(200).json(cachedMetadata)
+    }
+
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -86,15 +154,17 @@ export default async function handler(req, res) {
         )
 
     if (!item) {
-      res.setHeader('Cache-Control', `public, s-maxage=${MISS_CACHE_SECONDS}`)
+      res.setHeader('Cache-Control', 'no-store')
       return res.status(404).json({ error: 'Anime not found' })
     }
 
+    const result = metadata(item)
+    await writeCachedMetadata(title, result)
     res.setHeader(
       'Cache-Control',
-      `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${MISS_CACHE_SECONDS}`
+      `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS}`
     )
-    return res.status(200).json(metadata(item))
+    return res.status(200).json(result)
   } catch {
     res.setHeader('Cache-Control', 'no-store')
     return res.status(502).json({ error: 'AniList unavailable' })
