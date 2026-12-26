@@ -15,7 +15,7 @@ export const profile = {
     { value: '2', label: 'Active Projects' },
   ],
   email: 'contact@mayank.is-a.dev',
-  github: 'https://github.com/MayankServers',
+  github: 'https://github.com/LightHostingFree',
   githubStatsUser: 'LightHostingFree',
   discordUrl: 'https://discord.com/users/mayank.dev',
   discordHandle: 'mayank.dev',
@@ -47,7 +47,7 @@ export const projects = [
     description:
       'A free subdomain registry service allowing users to register and manage their own subdomains. Built with modern web technologies for scalability and user experience.',
     tech: ['Python', 'JavaScript', 'Web Service'],
-    links: [{ label: 'View on GitHub', href: 'https://github.com/is-cool-me/register', external: true }],
+    links: [{ label: 'View on GitHub', href: `${profile.github}/register`, external: true }],
     featured: true,
   },
   {

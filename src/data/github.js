@@ -1,5 +1,7 @@
-const GH_USER = 'MayankServers'
-const CACHE_KEY = 'gh-cache-v1'
+import { profile } from './content.js'
+
+const GH_USER = profile.githubStatsUser
+const CACHE_KEY = `gh-cache-v2-${GH_USER}`
 const CACHE_TTL = 30 * 60 * 1000 // 30 minutes
 const REPO_COUNT = 100
 
