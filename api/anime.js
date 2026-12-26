@@ -5,9 +5,9 @@ const CACHE_SECONDS = 30 * 24 * 60 * 60
 const MISS_CACHE_SECONDS = 24 * 60 * 60
 const TITLES = new Set(anime.map((item) => item.title))
 const QUERY = `
-  query ($search: String) {
+  query ($search: String, $id: Int) {
     Page(page: 1, perPage: 5) {
-      media(search: $search, type: ANIME) {
+      media(search: $search, id: $id, type: ANIME) {
         id
         title { english romaji native }
         coverImage { extraLarge large medium }
@@ -48,11 +48,18 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Unknown anime title' })
   }
 
+  const animeEntry = anime.find((item) => item.title === title)
+
   try {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: QUERY, variables: { search: title } }),
+      body: JSON.stringify({
+        query: QUERY,
+        variables: animeEntry.anilistId
+          ? { id: animeEntry.anilistId, search: null }
+          : { id: null, search: title },
+      }),
     })
 
     if (!response.ok) {
@@ -72,9 +79,11 @@ export default async function handler(req, res) {
     const exactMatch = items.find((item) =>
       normalizedVariants(item).some((candidate) => candidate === normalizedTitle)
     )
-    const item = exactMatch || items.find((candidate) =>
-      normalizedVariants(candidate).some((variant) => variant.startsWith(normalizedTitle))
-    )
+    const item = animeEntry.anilistId
+      ? items.find((candidate) => candidate.id === animeEntry.anilistId)
+      : exactMatch || items.find((candidate) =>
+          normalizedVariants(candidate).some((variant) => variant.startsWith(normalizedTitle))
+        )
 
     if (!item) {
       res.setHeader('Cache-Control', `public, s-maxage=${MISS_CACHE_SECONDS}`)
