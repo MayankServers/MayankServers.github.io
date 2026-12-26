@@ -189,6 +189,27 @@ export default function GitHubSection() {
           )}
         </motion.div>
 
+        <div className="mt-10 grid gap-4 lg:grid-cols-2">
+          <div className="glass glow-border overflow-hidden rounded-2xl p-3 sm:p-4">
+            <img
+              src="https://stats-omega-ten.vercel.app/api?username=LightHostingFree&theme=dark&hide_border=true&include_all_commits=true&count_private=true&bg_color=1e293b&title_color=8b5cf6&text_color=e2e8f0&icon_color=3b82f6"
+              alt="GitHub contribution and repository statistics"
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full rounded-xl"
+            />
+          </div>
+          <div className="glass glow-border overflow-hidden rounded-2xl p-3 sm:p-4">
+            <img
+              src="https://stats-omega-ten.vercel.app/api/top-langs/?username=LightHostingFree&theme=dark&hide_border=true&layout=compact&bg_color=1e293b&title_color=8b5cf6&text_color=e2e8f0"
+              alt="Most-used GitHub programming languages"
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full rounded-xl"
+            />
+          </div>
+        </div>
+
         {/* Loading */}
         {state === 'loading' && (
           <div className="mt-14 grid gap-4 md:grid-cols-2">

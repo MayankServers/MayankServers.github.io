@@ -1,8 +1,25 @@
-// Poster + synopsis lookups from the public MyAnimeList API (Jikan, no key
-// required). Results cached in localStorage so each title is fetched once.
+// Poster + synopsis lookups from AniList's public GraphQL API.
 
-const CACHE_KEY = 'anime-meta-v1'
+const CACHE_KEY = 'anime-meta-anilist-v1'
 const TTL = 7 * 24 * 60 * 60 * 1000 // 7 days
+const API_URL = 'https://graphql.anilist.co'
+const QUERY = `
+  query ($search: String) {
+    Page(page: 1, perPage: 5) {
+      media(search: $search, type: ANIME) {
+        id
+        title { english romaji native }
+        coverImage { extraLarge large medium }
+        averageScore
+        seasonYear
+        description(asHtml: false)
+        episodes
+        studios(isMain: true) { nodes { name } }
+        siteUrl
+      }
+    }
+  }
+`
 
 function readCache() {
   try {
@@ -24,41 +41,61 @@ let inflight = new Map()
 let queue = []
 let active = 0
 const MAX_CONCURRENT = 2
-let lastCall = 0
+let nextCallAt = 0
 
-// Jikan allows ~3 req/sec; pace calls gently
-async function pacedFetch(url) {
-  const wait = Math.max(0, 400 - (Date.now() - lastCall))
-  await new Promise((r) => setTimeout(r, wait))
-  lastCall = Date.now()
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(res.status === 429 ? 'RATE_LIMITED' : `HTTP ${res.status}`)
-  return res.json()
+// Reserve each request's slot before yielding so concurrent workers stay paced.
+async function pacedFetch(payload) {
+  for (let attempt = 0; ; attempt += 1) {
+    const now = Date.now()
+    const requestAt = Math.max(now, nextCallAt)
+    nextCallAt = requestAt + 850
+    await new Promise((r) => setTimeout(r, requestAt - now))
+
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (res.ok) return res.json()
+    if (res.status !== 429 || attempt >= 2) {
+      throw new Error(res.status === 429 ? 'RATE_LIMITED' : `HTTP ${res.status}`)
+    }
+    const retryAfter = Number(res.headers.get('Retry-After'))
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter * 1000
+      : 1000 * (attempt + 1)
+    await new Promise((r) => setTimeout(r, delay))
+  }
 }
 
 async function lookup(title) {
-  const cache = readCache()
-  const hit = cache[title]
+  const hit = readCache()[title]
   if (hit && Date.now() - hit.t < TTL) return hit.d
 
   if (inflight.has(title)) return inflight.get(title)
 
   const p = (async () => {
     try {
-      const json = await pacedFetch(
-        `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(title)}&limit=1&sfw=true`
-      )
-      const item = json?.data?.[0]
+      const json = await pacedFetch({ query: QUERY, variables: { search: title } })
+      const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
+      const items = json?.data?.Page?.media || []
+      const item = items.find((candidate) =>
+        [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
+          .filter(Boolean)
+          .some((candidateTitle) =>
+            candidateTitle.toLowerCase().replace(/[^a-z0-9]/g, '') === normalizedTitle
+          )
+      ) || items[0]
       if (!item) return null
       return {
-        poster: item.images?.jpg?.large_image_url || item.images?.jpg?.image_url || null,
-        score: item.score || null,
-        year: item.year || item.aired?.prop?.from?.year || null,
-        synopsis: item.synopsis || null,
-        malId: item.mal_id || null,
-        url: item.url || null,
+        poster: item.coverImage?.extraLarge || item.coverImage?.large || item.coverImage?.medium || null,
+        score: item.averageScore ? (item.averageScore / 10).toFixed(1) : null,
+        year: item.seasonYear || null,
+        synopsis: item.description || null,
+        anilistId: item.id || null,
+        url: item.siteUrl || null,
         episodes: item.episodes || null,
-        studios: (item.studios || []).map((s) => s.name).slice(0, 2),
+        studios: (item.studios?.nodes || []).map((s) => s.name).slice(0, 2),
       }
     } finally {
       inflight.delete(title)
@@ -68,6 +105,7 @@ async function lookup(title) {
 
   const result = await p
   if (result) {
+    const cache = readCache()
     cache[title] = { t: Date.now(), d: result }
     writeCache(cache)
   }

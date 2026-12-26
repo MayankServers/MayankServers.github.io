@@ -4,8 +4,7 @@ import { skills } from '../data/content.js'
 
 // Technology map: concentric orbital rings rendered in pure CSS. Nodes orbit
 // only on the 'high' tier; elsewhere the layout is static — no rAF, no WebGL.
-function OrbitalNode({ skill, size, angle, ringIndex, orbiting }) {
-  const radius = 50 - ringIndex * 14 // % of container
+function OrbitalNode({ skill, size, angle, radiusX, radiusY, ringIndex, orbiting }) {
   return (
     <div
       className="absolute left-1/2 top-1/2"
@@ -22,7 +21,7 @@ function OrbitalNode({ skill, size, angle, ringIndex, orbiting }) {
       <div
         className="group absolute flex flex-col items-center"
         style={{
-          transform: `translate(-50%, -50%) translateX(${Math.cos(angle) * radius}vmin) translateY(${Math.sin(angle) * radius * 0.45}vmin)`,
+          transform: `translate(-50%, -50%) translateX(${Math.cos(angle) * radiusX}px) translateY(${Math.sin(angle) * radiusY}px)`,
         }}
       >
         <span
@@ -69,31 +68,44 @@ export default function Skills() {
           </p>
         </motion.div>
 
-        {/* Constellation map — desktop */}
-        <div className="relative mx-auto mt-6 hidden h-[440px] max-w-3xl md:block" aria-hidden="true">
-          {/* orbit rings */}
-          {[50, 36].map((r, i) => (
+        {/* Three-dimensional constellation map — desktop */}
+        <div className="relative mx-auto mt-12 hidden h-[460px] max-w-4xl overflow-hidden rounded-[2rem] border border-white/10 bg-[#0b0916]/65 shadow-[0_30px_100px_rgba(0,0,0,0.3)] md:block">
+          <div
+            className="absolute inset-0 opacity-50"
+            style={{
+              backgroundImage: 'radial-gradient(rgba(190,160,255,0.34) 1px, transparent 1px)',
+              backgroundSize: '32px 32px',
+              maskImage: 'radial-gradient(ellipse at center, black 15%, transparent 78%)',
+            }}
+          />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(96,50,170,0.18),transparent_62%)]" />
+          {/* orbital planes */}
+          {[['w-[72%] h-[66%]', 'border-[#8b5cf6]/25'], ['w-[52%] h-[46%]', 'border-[#3b82f6]/20']].map(([size, color], i) => (
             <div
-              key={r}
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/6"
-              style={{ width: `${r * 2}vmin`, height: `${r * 0.9}vmin`, maxHeight: 400, maxWidth: 620 }}
+              key={size}
+              className={`absolute left-1/2 top-1/2 rounded-full border ${size} ${color}`}
+              style={{
+                transform: `translate(-50%, -50%) rotateX(${62 - i * 8}deg) rotateZ(${i ? -18 : 14}deg)`,
+                boxShadow: '0 0 32px rgba(139,92,246,0.08)',
+              }}
             />
           ))}
-          {/* core */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          <div className="absolute left-1/2 top-1/2" style={{ transform: 'perspective(900px) rotateX(8deg)' }}>
             <div
-              className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-[#2a1055] to-[#12081f]"
-              style={{ boxShadow: '0 0 60px rgba(139,61,255,0.35), inset 0 0 30px rgba(139,61,255,0.25)' }}
+              className="flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#b26bff]/40 bg-[#17102b]/90 shadow-[0_0_70px_rgba(139,61,255,0.35),inset_0_0_30px_rgba(139,61,255,0.25)]"
             >
-              <span className="font-display text-xs tracking-[0.2em] text-[#b26bff]">STACK</span>
+              <span className="font-display text-xs tracking-[0.2em] text-[#d4b5ff]">MY STACK</span>
             </div>
           </div>
           {inner.map((s, i) => (
-            <OrbitalNode key={s.name} skill={s} size={56} angle={(i / inner.length) * Math.PI * 2} ringIndex={0} orbiting={orbiting} />
+            <OrbitalNode key={s.name} skill={s} size={58} angle={(i / inner.length) * Math.PI * 2} radiusX={190} radiusY={100} ringIndex={0} orbiting={orbiting} />
           ))}
           {outer.map((s, i) => (
-            <OrbitalNode key={s.name} skill={s} size={50} angle={(i / outer.length) * Math.PI * 2 + 0.6} ringIndex={1} orbiting={orbiting} />
+            <OrbitalNode key={s.name} skill={s} size={52} angle={(i / outer.length) * Math.PI * 2 + 0.6} radiusX={285} radiusY={150} ringIndex={1} orbiting={orbiting} />
           ))}
+          <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-black/30 px-4 py-1.5 text-[10px] tracking-[0.18em] text-[#c9c3e8]/50 uppercase">
+            Hover a node to explore
+          </span>
         </div>
 
         {/* Grid fallback — mobile & low tier */}
