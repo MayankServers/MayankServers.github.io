@@ -29,8 +29,11 @@ const Poster = forwardRef(function Poster({ item, meta, onOpen }, ref) {
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#170f2e] to-[#0d0b18]">
-          <Clapperboard size={26} className="text-[#8b3dff]/50" />
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top,#39205b_0%,#170f2e_48%,#0d0b18_100%)] p-3 text-center">
+          <span className="font-display text-4xl font-bold tracking-widest text-[#d4b5ff]/75 drop-shadow-[0_0_18px_rgba(178,107,255,0.45)]">
+            {item.title.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}
+          </span>
+          <Clapperboard size={18} className="text-[#b26bff]/60" />
         </div>
       )}
       {/* Hover veil */}
@@ -98,8 +101,11 @@ function DetailModal({ entry, onClose }) {
               className="w-full rounded-xl border border-white/10"
             />
           ) : (
-            <div className="flex aspect-[2/3] w-full items-center justify-center rounded-xl bg-gradient-to-br from-[#170f2e] to-[#0d0b18]">
-              <Clapperboard size={30} className="text-[#8b3dff]/50" />
+            <div className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 rounded-xl bg-[radial-gradient(ellipse_at_top,#39205b_0%,#170f2e_48%,#0d0b18_100%)] p-4 text-center">
+              <span className="font-display text-4xl font-bold tracking-widest text-[#d4b5ff]/75 drop-shadow-[0_0_18px_rgba(178,107,255,0.45)]">
+                {entry.title.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}
+              </span>
+              <Clapperboard size={20} className="text-[#b26bff]/60" />
             </div>
           )}
         </div>
@@ -153,7 +159,7 @@ function DetailModal({ entry, onClose }) {
               rel="noopener noreferrer"
               className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#b26bff] transition-colors hover:text-white"
             >
-              View on MyAnimeList
+              View on AniList
             </a>
           )}
         </div>
@@ -264,7 +270,7 @@ export default function AnimeUniverse() {
         </div>
 
         <p className="mt-8 text-center text-[11px] text-[#c9c3e8]/40">
-          Posters and metadata from the public MyAnimeList API (Jikan)
+          Posters and metadata from AniList
         </p>
       </div>
 

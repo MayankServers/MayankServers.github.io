@@ -32,6 +32,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+main > section {
+  scroll-margin-top: 5rem;
+}
+
+main > section:not(:last-child)::before {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  width: 84%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(178, 107, 255, 0.22), rgba(36, 168, 255, 0.14), transparent);
+  content: '';
+  pointer-events: none;
+}
+
 ::selection {
   background: rgba(139, 61, 255, 0.4);
   color: #fff;
@@ -194,5 +209,12 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  @media (max-width: 767px) {
+    .cursor-dot,
+    .cursor-ring {
+      display: none;
+    }
   }
 }

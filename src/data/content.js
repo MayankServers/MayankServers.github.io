@@ -1,3 +1,5 @@
+import { anime as animeCollection } from './anime.js'
+
 export const profile = {
   name: 'Mayank Baswal',
   shortName: 'Mayank',
@@ -11,7 +13,7 @@ export const profile = {
   ],
   stats: [
     { value: '5+', label: 'Projects Completed' },
-    { value: '37+', label: 'Anime Watched' },
+    { value: `${animeCollection.length}+`, label: 'Anime Watched' },
     { value: '2', label: 'Active Projects' },
   ],
   email: 'contact@mayank.is-a.dev',
@@ -22,22 +24,7 @@ export const profile = {
   discordUserId: '1146756653505593441',
   formspree: 'https://formspree.io/f/mqalkbdv',
   siteUrl: 'https://mayank.is-a.dev',
-  anime: [
-    'Naruto', 'Naruto Shippuden', 'Boruto', 'Demon Slayer', 'Jujutsu Kaisen',
-    'Solo Leveling', 'Dandadan', "Hell's Paradise", 'The Eminence in Shadow',
-    "Wise Man's Grandchild", "Aristocrat's Otherworldly Adventure", 'Mushoku Tensei',
-    'My Instant Death Ability is So Overpowered', 'The Misfit of Demon King Academy',
-    'My Dress-Up Darling', 'Rent-a-Girlfriend', 'Please Put Them On, Takamine-san',
-    'Alya Sometimes Hides Her Feelings in Russian', 'Sword Art Online', 'High School DxD',
-    'Gachiakuta', 'That Time I Got Reincarnated as a Slime', 'Horimiya', 'Overlord',
-    'Rascal Does Not Dream of Bunny Girl Senpai', 'May I Ask For One Final Thing',
-    'New Saga', 'Tsukimichi: Moonlit Fantasy',
-    'The Reincarnation of the Strongest Exorcist in Another World', 'KonoSuba',
-    'The 100 Girlfriends Who Really, Really, Really, Really, Really Love You',
-    'Lord of Mysteries', 'Gate', 'No Game No Life',
-    "Can a Boy and Girl Friendship Hold Up? (No, It Can't!!)", 'Chainsaw Man',
-    'Farming Life in Another World', 'Oshi no Ko',
-  ],
+  anime: animeCollection.map(({ title }) => title),
 }
 
 export const projects = [

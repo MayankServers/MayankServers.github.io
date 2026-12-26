@@ -21,7 +21,7 @@ const cards = [
   {
     icon: Tv,
     title: 'Anime Enthusiast',
-    text: "Off the clock you'll find me watching anime — 37+ series and counting.",
+    text: `Off the clock you'll find me watching anime — ${profile.anime.length}+ series and counting.`,
   },
 ]
 
