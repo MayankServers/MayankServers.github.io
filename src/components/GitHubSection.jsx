@@ -5,6 +5,7 @@ import {
   CalendarClock, AlertTriangle, RefreshCw, Flame,
 } from 'lucide-react'
 import { fetchGitHubData, buildActivityHeatmap } from '../data/github.js'
+import { profile } from '../data/content.js'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 32 },
@@ -26,15 +27,20 @@ function StatPanel({ icon: Icon, label, value, accent }) {
       initial="hidden"
       whileInView="show"
       viewport={{ once: true, margin: '-40px' }}
-      className="glass glow-border flex items-center gap-4 rounded-2xl p-5"
+      whileHover={{ y: -7, rotateX: 4, rotateY: -4, scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+      style={{ transformPerspective: 900, transformStyle: 'preserve-3d' }}
+      className="glass glow-border relative flex items-center gap-4 overflow-hidden rounded-2xl p-5 shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
     >
+      <span className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-20 blur-2xl" style={{ background: accent }} />
       <span
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
         style={{ background: `${accent}1f`, color: accent }}
       >
-        <Icon size={20} />
+        <Icon size={20} style={{ transform: 'translateZ(22px)' }} />
       </span>
-      <div>
+      <div className="min-w-0" style={{ transform: 'translateZ(14px)' }}>
         <p className="font-display text-2xl font-bold text-white">{value}</p>
         <p className="text-xs tracking-wide text-[#c9c3e8]/65">{label}</p>
       </div>
@@ -52,7 +58,7 @@ function Heatmap({ repos }) {
     return 'rgba(139,61,255,0.3)'
   }
   return (
-    <div className="glass glow-border rounded-2xl p-6">
+    <div className="glass glow-border min-w-0 rounded-2xl p-6">
       <div className="mb-4 flex items-center gap-2 text-sm text-[#c9c3e8]/80">
         <CalendarClock size={15} className="text-[#b26bff]" />
         Repository update activity
@@ -186,7 +192,7 @@ export default function GitHubSection() {
         {/* Loading */}
         {state === 'loading' && (
           <div className="mt-14 grid gap-4 md:grid-cols-2">
-            {[...Array(4)].map((_, i) => (
+            {[...Array(5)].map((_, i) => (
               <div key={i} className="glass h-24 animate-pulse rounded-2xl" />
             ))}
           </div>
@@ -207,13 +213,13 @@ export default function GitHubSection() {
               Try again
             </button>
             <a
-              href="https://github.com/MayankServers"
+              href={profile.github}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-[#b26bff] hover:text-white"
             >
               <Github size={15} />
-              Visit github.com/MayankServers directly
+              Visit github.com/{profile.githubStatsUser} directly
             </a>
           </div>
         )}
@@ -221,8 +227,8 @@ export default function GitHubSection() {
         {state === 'ready' && data && (
           <>
             {/* Profile strip + stats */}
-            <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} className="glass glow-border flex items-center gap-4 rounded-2xl p-5 md:col-span-2 lg:col-span-1">
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <motion.div variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} className="glass glow-border flex items-center gap-4 rounded-2xl p-5 sm:col-span-2 lg:col-span-1">
                 <img
                   src={data.user.avatarUrl}
                   alt={`${data.user.login} avatar`}
@@ -241,14 +247,15 @@ export default function GitHubSection() {
               </motion.div>
               <StatPanel icon={BookOpen} label="Public repositories" value={data.user.publicRepos} accent="#8b3dff" />
               <StatPanel icon={Star} label="Total stars earned" value={data.totalStars} accent="#facc15" />
+              <StatPanel icon={GitFork} label="Total forks" value={data.totalForks} accent="#4ade80" />
               <StatPanel icon={Users} label="Followers" value={`${data.user.followers} · ${data.user.following} following`} accent="#24a8ff" />
             </div>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-5">
-              <div className="lg:col-span-3">
+            <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-5">
+              <div className="min-w-0 lg:col-span-3">
                 <Heatmap repos={data.repos} />
               </div>
-              <div className="lg:col-span-2">
+              <div className="min-w-0 lg:col-span-2">
                 <LanguageBar languages={data.languages} sampled={data.languagesSampled} />
               </div>
             </div>

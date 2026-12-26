@@ -111,8 +111,8 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       <div
-        className={`glass absolute inset-x-4 top-full mt-2 overflow-hidden rounded-2xl transition-all duration-400 md:hidden ${
-          open ? 'max-h-96 opacity-100' : 'pointer-events-none max-h-0 opacity-0'
+        className={`glass absolute inset-x-4 top-full mt-2 max-h-[80vh] overflow-x-hidden overflow-y-auto rounded-2xl transition-all duration-400 md:hidden ${
+          open ? 'opacity-100' : 'pointer-events-none max-h-0 opacity-0'
         }`}
       >
         <ul className="flex flex-col gap-1 p-4">

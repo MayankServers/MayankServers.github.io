@@ -116,7 +116,7 @@ export default function Projects() {
             </h2>
           </div>
           <a
-            href="https://github.com/MayankServers"
+            href={profile.github}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-glow btn-secondary flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm text-white"

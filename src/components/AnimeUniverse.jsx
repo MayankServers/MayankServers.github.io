@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, X, Star, Clapperboard, Tv, CalendarDays } from 'lucide-react'
 import { anime, animeGenres } from '../data/anime.js'
 import { fetchAnimeMetadata } from '../data/animeApi.js'
 
-function Poster({ item, meta, onOpen }) {
+const Poster = forwardRef(function Poster({ item, meta, onOpen }, ref) {
+  const [imageFailed, setImageFailed] = useState(false)
+
   return (
     <motion.button
+      ref={ref}
       layout
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -16,12 +19,13 @@ function Poster({ item, meta, onOpen }) {
       className="group relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/10 bg-[#0d0b18] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8b3dff]"
       aria-label={`View details for ${item.title}`}
     >
-      {meta?.poster ? (
+      {meta?.poster && !imageFailed ? (
         <img
           src={meta.poster}
           alt={`${item.title} poster`}
           loading="lazy"
           decoding="async"
+          onError={() => setImageFailed(true)}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
         />
       ) : (
@@ -42,9 +46,11 @@ function Poster({ item, meta, onOpen }) {
       <div className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/0 transition-all duration-300 group-hover:ring-[#8b3dff]/60 group-hover:shadow-[0_0_28px_rgba(139,61,255,0.3)]" />
     </motion.button>
   )
-}
+})
 
 function DetailModal({ entry, onClose }) {
+  const [imageFailed, setImageFailed] = useState(false)
+
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -84,8 +90,13 @@ function DetailModal({ entry, onClose }) {
         </button>
 
         <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-full">
-          {entry.poster ? (
-            <img src={entry.poster} alt={`${entry.title} poster`} className="w-full rounded-xl border border-white/10" />
+          {entry.poster && !imageFailed ? (
+            <img
+              src={entry.poster}
+              alt={`${entry.title} poster`}
+              onError={() => setImageFailed(true)}
+              className="w-full rounded-xl border border-white/10"
+            />
           ) : (
             <div className="flex aspect-[2/3] w-full items-center justify-center rounded-xl bg-gradient-to-br from-[#170f2e] to-[#0d0b18]">
               <Clapperboard size={30} className="text-[#8b3dff]/50" />
@@ -258,7 +269,7 @@ export default function AnimeUniverse() {
       </div>
 
       <AnimatePresence>
-        {selected && <DetailModal entry={selected} onClose={() => setSelected(null)} />}
+        {selected && <DetailModal key={selected.title} entry={selected} onClose={() => setSelected(null)} />}
       </AnimatePresence>
     </section>
   )
