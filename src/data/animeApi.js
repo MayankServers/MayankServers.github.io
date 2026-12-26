@@ -128,7 +128,8 @@ async function lookup(title) {
 
   const p = (async () => {
     try {
-      return BACKEND_URL ? await lookupBackend(title) : await lookupAniList(title)
+      if (!BACKEND_URL) return await lookupAniList(title)
+      return (await lookupBackend(title)) || await lookupAniList(title)
     } finally {
       inflight.delete(title)
     }
