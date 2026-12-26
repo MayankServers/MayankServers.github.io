@@ -2,6 +2,17 @@ import { useEffect, useState } from 'react'
 import { Github, Mail, MessageCircle, Menu, X } from 'lucide-react'
 import { profile, navLinks } from '../data/content.js'
 
+// Navbar route map — Journey / GitHub / Anime added in refinement pass
+const allLinks = (() => {
+  const withNew = [...navLinks]
+  const aboutIdx = withNew.findIndex((l) => l.href === '#about')
+  withNew.splice(aboutIdx + 1, 0, { label: 'Journey', href: '#journey' })
+  const projectsIdx = withNew.findIndex((l) => l.href === '#projects')
+  withNew.splice(projectsIdx + 1, 0, { label: 'GitHub', href: '#github' })
+  withNew.push({ label: 'Anime', href: '#anime' })
+  return withNew
+})()
+
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
@@ -14,7 +25,7 @@ export default function Navbar() {
   }, [])
 
   useEffect(() => {
-    const sections = navLinks
+    const sections = allLinks
       .map((l) => document.querySelector(l.href))
       .filter(Boolean)
     const observer = new IntersectionObserver(
@@ -51,7 +62,7 @@ export default function Navbar() {
         </a>
 
         <ul className="hidden items-center gap-1 md:flex">
-          {navLinks.map((l) => (
+          {allLinks.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}
@@ -105,7 +116,7 @@ export default function Navbar() {
         }`}
       >
         <ul className="flex flex-col gap-1 p-4">
-          {navLinks.map((l) => (
+          {allLinks.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}
