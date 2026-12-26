@@ -8,6 +8,8 @@ metadata instead of each browser querying AniList independently.
    static Vite site and the `/api/anime` function from the same deployment.
 2. In the GitHub repository, add the Actions variable `VITE_ANIME_API_URL` with
    the full function URL, such as `https://<your-vercel-project>.vercel.app/api/anime`.
+   The deployment workflow also accepts a secret with that name, but a variable
+   is preferred: Vite embeds this URL in the public site, so it is not a secret.
 3. Redeploy GitHub Pages. Its build injects this URL into the frontend.
 
 Vercel caches successful lookups for 30 days and misses for one day. AniList
