@@ -38,6 +38,7 @@ const anilistResponse = {
 
 let redis = new Map()
 let anilistRequests = 0
+let rateLimitResponses = 0
 let redisCommands = []
 const originalFetch = globalThis.fetch
 
@@ -69,6 +70,7 @@ function createResponse() {
 beforeEach(() => {
   redis = new Map()
   anilistRequests = 0
+  rateLimitResponses = 0
   redisCommands = []
   globalThis.fetch = async (url, options) => {
     if (url === process.env.KV_REST_API_URL) {
@@ -83,6 +85,16 @@ beforeEach(() => {
     }
 
     anilistRequests += 1
+    if (rateLimitResponses > 0) {
+      rateLimitResponses -= 1
+      return new Response(JSON.stringify({ errors: [{ message: 'Too many requests' }] }), {
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Retry-After': '0',
+        },
+      })
+    }
     return jsonResponse(anilistResponse)
   }
 })
@@ -119,6 +131,30 @@ test('fetches an AniList cache miss and stores the result in KV', async () => {
     'EX',
     30 * 24 * 60 * 60,
   ])
+})
+
+test('retries AniList rate limits before caching the requested title', async () => {
+  rateLimitResponses = 2
+  const response = createResponse()
+
+  await handler({ method: 'GET', query: { title } }, response)
+
+  assert.equal(response.statusCode, 200)
+  assert.deepEqual(response.body, cachedMetadata)
+  assert.equal(anilistRequests, 3)
+  assert.deepEqual(JSON.parse(redis.get(redisKey)), cachedMetadata)
+})
+
+test('returns a retryable response when AniList remains rate limited', async () => {
+  rateLimitResponses = 10
+  const response = createResponse()
+
+  await handler({ method: 'GET', query: { title } }, response)
+
+  assert.equal(response.statusCode, 503)
+  assert.equal(response.headers['Retry-After'], '0')
+  assert.equal(redis.has(redisKey), false)
+  assert.equal(anilistRequests, 4)
 })
 
 test('only accepts anime titles from the catalog', async () => {
