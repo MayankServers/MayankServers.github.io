@@ -93,11 +93,27 @@ async function pacedFetch(payload) {
 async function lookupBackend(title) {
   const url = new URL(BACKEND_URL, window.location.origin)
   url.searchParams.set('title', title)
-  const res = await fetch(url)
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`Anime API HTTP ${res.status}`)
-  const metadata = await res.json()
-  return { ...metadata, synopsis: cleanDescription(metadata.synopsis) }
+  for (let attempt = 0; ; attempt += 1) {
+    const res = await fetch(url)
+    if (res.status === 404) return null
+    if (res.ok) {
+      const metadata = await res.json()
+      return { ...metadata, synopsis: cleanDescription(metadata.synopsis) }
+    }
+    if (res.status !== 503 || attempt >= 3) {
+      throw new Error(`Anime API HTTP ${res.status}`)
+    }
+
+    const retryAfter = res.headers.get('Retry-After')
+    const seconds = Number(retryAfter)
+    const retryAt = retryAfter ? Date.parse(retryAfter) : NaN
+    const delay = retryAfter && Number.isFinite(seconds) && seconds >= 0
+      ? seconds * 1000
+      : Number.isFinite(retryAt)
+        ? Math.max(0, retryAt - Date.now())
+        : 1000 * (attempt + 1)
+    await new Promise((resolve) => setTimeout(resolve, delay))
+  }
 }
 
 async function lookupAniList(title) {

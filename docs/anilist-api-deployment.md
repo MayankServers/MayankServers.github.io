@@ -16,8 +16,11 @@ response cache as an additional layer.
    is preferred: Vite embeds this URL in the public site, so it is not a secret.
 4. Redeploy GitHub Pages. Its build injects this URL into the frontend.
 
-The API checks KV/Redis first. When an anime is absent, it fetches from AniList
-and stores successful results for 30 days; not-found responses are not cached.
+The API checks KV/Redis first. When a requested anime is absent, it fetches from
+AniList and stores successful results for 30 days; not-found responses are not
+cached. AniList rate limits are retried by the API, and the browser retries a
+retryable API response so the requested title can still be cached once AniList
+allows it.
 The CDN also caches successful responses for 30 days. If KV/Redis is not
 configured, persistent caching is disabled. If KV/Redis is temporarily
 unavailable, the API still queries AniList and serves the result while logging

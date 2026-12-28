@@ -2,6 +2,8 @@ import { anime } from '../src/data/anime.js'
 
 const API_URL = 'https://graphql.anilist.co'
 const CACHE_SECONDS = 30 * 24 * 60 * 60
+const MAX_ANILIST_RETRIES = 3
+const MAX_INLINE_RETRY_DELAY_MS = 5000
 const KV_REST_API_URL = process.env.KV_REST_API_URL
 const KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN
 const KV_KEY_PREFIX = 'anime-meta:v1:'
@@ -64,6 +66,34 @@ function cacheKey(title) {
   return `${KV_KEY_PREFIX}${encodeURIComponent(title.toLowerCase())}`
 }
 
+function retryDelay(response, attempt) {
+  const retryAfter = response.headers.get('Retry-After')
+  const seconds = Number(retryAfter)
+  if (retryAfter && Number.isFinite(seconds) && seconds >= 0) {
+    return seconds * 1000
+  }
+
+  const retryAt = retryAfter ? Date.parse(retryAfter) : NaN
+  if (Number.isFinite(retryAt)) return Math.max(0, retryAt - Date.now())
+  return 1000 * (attempt + 1)
+}
+
+async function fetchAniList(body) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+    if (response.status !== 429 || attempt >= MAX_ANILIST_RETRIES) return response
+
+    const delay = retryDelay(response, attempt)
+    if (delay > MAX_INLINE_RETRY_DELAY_MS) return response
+    await new Promise((resolve) => setTimeout(resolve, delay))
+  }
+}
+
 async function readCachedMetadata(title) {
   try {
     const cached = await kvCommand(['GET', cacheKey(title)])
@@ -119,20 +149,17 @@ export default async function handler(req, res) {
       return res.status(200).json(cachedMetadata)
     }
 
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: QUERY,
-        variables: animeEntry.anilistId
-          ? { id: animeEntry.anilistId, search: null }
-          : { id: null, search: title },
-      }),
+    const response = await fetchAniList({
+      query: QUERY,
+      variables: animeEntry.anilistId
+        ? { id: animeEntry.anilistId, search: null }
+        : { id: null, search: title },
     })
 
     if (!response.ok) {
       res.setHeader('Cache-Control', 'no-store')
       const retryAfter = response.headers.get('Retry-After')
+        || (response.status === 429 ? '1' : null)
       if (retryAfter) res.setHeader('Retry-After', retryAfter)
       return res.status(response.status === 429 ? 503 : 502).json({ error: 'AniList unavailable' })
     }
