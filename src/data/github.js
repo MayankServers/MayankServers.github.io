@@ -100,7 +100,7 @@ export async function fetchGitHubData() {
     .map(([name, bytes]) => ({
       name,
       pct: langTotal ? (bytes / langTotal) * 100 : 0,
-      color: KNOWN_LANG_COLORS[name] || '#8b3dff',
+      color: KNOWN_LANG_COLORS[name] || '#ff7a59',
     }))
     .sort((a, b) => b.pct - a.pct)
     .slice(0, 6)

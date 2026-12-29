@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Terminal, X } from 'lucide-react'
+import { profile, projects, skills } from '../data/content.js'
+import { anime } from '../data/anime.js'
+import { ambientAudio } from '../utils/ambientAudio.js'
+
+const SECTIONS = ['home', 'about', 'journey', 'projects', 'skills', 'github', 'anime', 'contact']
+
+function jumpTo(sectionId) {
+  const el = document.getElementById(sectionId)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+export default function RooftopTerminal({ open, onClose, weather, onSetWeather, soundOn, onToggleSound }) {
+  const [history, setHistory] = useState([
+    { type: 'sys', text: 'SHINKAI ROOFTOP TERMINAL // v3.0 — DEL (IST)' },
+    { type: 'sys', text: 'Type "help" for available commands. Press Esc to close.' },
+  ])
+  const [input, setInput] = useState('')
+  const inputRef = useRef(null)
+  const scrollRef = useRef(null)
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => inputRef.current?.focus(), 60)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+  }, [history])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  const push = (...lines) => setHistory((prev) => [...prev, ...lines])
+
+  const runCommand = async (raw) => {
+    const trimmed = raw.trim()
+    if (!trimmed) return
+    ambientAudio.playUiClick(720)
+    const [cmd, ...rest] = trimmed.split(/\s+/)
+    const arg = rest.join(' ')
+    const lower = cmd.toLowerCase()
+
+    push({ type: 'cmd', text: `mayank@rooftop:~$ ${trimmed}` })
+
+    if (lower === 'help') {
+      push(
+        { type: 'out', text: 'Commands:' },
+        { type: 'out', text: '  whoami              — Developer profile & stack' },
+        { type: 'out', text: '  projects            — Active & past projects' },
+        { type: 'out', text: '  skills              — Core technologies' },
+        { type: 'out', text: `  anime <query>       — Search ${anime.length} watched anime titles` },
+        { type: 'out', text: '  random              — Pick a random anime recommendation' },
+        { type: 'out', text: '  weather <mode>      — dusk | drizzle | storm' },
+        { type: 'out', text: '  sound on | off      — Toggle ambient rain audio' },
+        { type: 'out', text: '  goto <section>      — Jump to any section (home..contact)' },
+        { type: 'out', text: '  clear | exit        — Clear buffer or close terminal' }
+      )
+    } else if (lower === 'whoami') {
+      push(
+        { type: 'accent', text: `${profile.name} — ${profile.role}` },
+        { type: 'out', text: profile.intro },
+        { type: 'out', text: `Anime watched: ${anime.length} · Email: ${profile.email}` }
+      )
+    } else if (lower === 'projects') {
+      projects.forEach((p) => {
+        push({
+          type: p.status === 'Active' ? 'accent' : 'out',
+          text: `[${p.status.toUpperCase()}] ${p.title} — ${p.tech.join(', ')}`,
+        })
+      })
+    } else if (lower === 'skills') {
+      push({ type: 'out', text: skills.map((s) => `${s.name} (${s.desc})`).join('\n') })
+    } else if (lower === 'anime') {
+      if (!arg) {
+        push({ type: 'warn', text: `Usage: anime <search term> (catalog has ${anime.length} titles)` })
+      } else {
+        const matches = anime.filter((a) => a.title.toLowerCase().includes(arg.toLowerCase())).slice(0, 8)
+        if (!matches.length) {
+          push({ type: 'warn', text: `No titles matched "${arg}".` })
+        } else {
+          matches.forEach((m) => push({ type: 'accent', text: `• ${m.title} [${m.genres.join(', ')}]` }))
+        }
+      }
+    } else if (lower === 'random') {
+      const pick = anime[Math.floor(Math.random() * anime.length)]
+      push({ type: 'accent', text: `Tonight's pick: ${pick.title} (${pick.genres.join(', ')})` })
+    } else if (lower === 'weather') {
+      const mode = arg.toLowerCase()
+      if (['dusk', 'drizzle', 'storm'].includes(mode)) {
+        onSetWeather(mode)
+        push({ type: 'accent', text: `Rooftop atmosphere shifted to: ${mode.toUpperCase()}` })
+      } else {
+        push({ type: 'warn', text: `Current: ${weather}. Choose: dusk | drizzle | storm` })
+      }
+    } else if (lower === 'sound') {
+      const mode = arg.toLowerCase()
+      if (mode === 'on' && !soundOn) await onToggleSound(true)
+      else if (mode === 'off' && soundOn) await onToggleSound(false)
+      else if (!mode) await onToggleSound(!soundOn)
+      push({ type: 'accent', text: `Ambient audio: ${mode === 'off' ? 'OFF' : mode === 'on' ? 'ON' : !soundOn ? 'ON' : 'OFF'}` })
+    } else if (lower === 'goto') {
+      const target = arg.toLowerCase()
+      if (SECTIONS.includes(target)) {
+        onClose()
+        jumpTo(target)
+      } else {
+        push({ type: 'warn', text: `Unknown section. Try: ${SECTIONS.join(', ')}` })
+      }
+    } else if (lower === 'github') {
+      push({ type: 'accent', text: profile.github })
+    } else if (lower === 'contact') {
+      push(
+        { type: 'accent', text: `Email:   ${profile.email}` },
+        { type: 'accent', text: `Discord: ${profile.discordHandle}` },
+        { type: 'accent', text: `GitHub:  ${profile.github}` }
+      )
+    } else if (lower === 'clear') {
+      setHistory([{ type: 'sys', text: 'Buffer cleared.' }])
+    } else if (lower === 'exit' || lower === 'quit') {
+      onClose()
+    } else {
+      push({ type: 'warn', text: `Command not found: ${cmd}. Type "help" for commands.` })
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-[#080d18]/75 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rooftop interactive terminal"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 18, scale: 0.96 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="dusk-panel flex h-[min(78vh,520px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/12 shadow-[0_32px_90px_rgba(0,0,0,0.55)]"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#101829]/80 px-4 py-3">
+              <div className="flex items-center gap-2.5 font-mono text-xs text-[#ffd180]">
+                <Terminal size={14} className="text-[#ff7a59]" />
+                <span>mayank@shinkai-roof:~</span>
+                <span className="rounded bg-white/8 px-2 py-0.5 text-[10px] text-[#67d5ff] uppercase">{weather}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close terminal"
+                className="rounded-lg p-1 text-[#d7e5f8]/60 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Output buffer */}
+            <div ref={scrollRef} className="flex-1 space-y-1.5 overflow-y-auto px-4 py-4 font-mono text-xs leading-relaxed">
+              {history.map((line, i) => (
+                <pre
+                  key={i}
+                  className={`whitespace-pre-wrap break-words font-mono ${
+                    line.type === 'cmd'
+                      ? 'text-white'
+                      : line.type === 'sys'
+                        ? 'text-[#67d5ff]/85'
+                        : line.type === 'accent'
+                          ? 'text-[#ffd180]'
+                          : line.type === 'warn'
+                            ? 'text-[#ff7a59]'
+                            : 'text-[#d7e5f8]/80'
+                  }`}
+                >
+                  {line.text}
+                </pre>
+              ))}
+            </div>
+
+            {/* Input bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const val = input
+                setInput('')
+                runCommand(val)
+              }}
+              className="flex items-center gap-2 border-t border-white/10 bg-[#0d1524]/90 px-4 py-3"
+            >
+              <span className="font-mono text-xs text-[#ff7a59]">$</span>
+              <input
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="help | anime naruto | weather storm | random"
+                aria-label="Terminal command input"
+                className="flex-1 bg-transparent font-mono text-xs text-white placeholder-[#d7e5f8]/35 outline-none"
+              />
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

@@ -1,43 +1,81 @@
-import { useEffect, useState } from 'react'
-import { Github, Mail, MessageCircle, Menu, X } from 'lucide-react'
-import { profile, navLinks } from '../data/content.js'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Github, Mail, MessageCircle, Menu, X, Terminal, CloudRain, Sun, CloudLightning, Volume2, VolumeX,
+} from 'lucide-react'
+import { profile } from '../data/content.js'
+import { ambientAudio } from '../utils/ambientAudio.js'
 
-// Navbar route map — Journey / GitHub / Anime added in refinement pass
-const allLinks = (() => {
-  const withNew = [...navLinks]
-  const aboutIdx = withNew.findIndex((l) => l.href === '#about')
-  withNew.splice(aboutIdx + 1, 0, { label: 'Journey', href: '#journey' })
-  const projectsIdx = withNew.findIndex((l) => l.href === '#projects')
-  withNew.splice(projectsIdx + 1, 0, { label: 'GitHub', href: '#github' })
-  withNew.push({ label: 'Anime', href: '#anime' })
-  return withNew
-})()
+const allLinks = [
+  { label: 'Home', href: '#home' },
+  { label: 'About', href: '#about' },
+  { label: 'Journey', href: '#journey' },
+  { label: 'Projects', href: '#projects' },
+  { label: 'Skills', href: '#skills' },
+  { label: 'GitHub', href: '#github' },
+  { label: 'Anime', href: '#anime' },
+  { label: 'Contact', href: '#contact' },
+]
 
-export default function Navbar() {
+function formatIstClock() {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date())
+  } catch {
+    return '--:--'
+  }
+}
+
+export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundOn, onToggleSound }) {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState('home')
+  const [clock, setClock] = useState(formatIstClock)
+  const [mixerOpen, setMixerOpen] = useState(false)
+  const [volumes, setVolumes] = useState({ rain: 0.45, hum: 0.25, ui: 0.4 })
+  const mixerRef = useRef(null)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40)
+    const id = setInterval(() => setClock(formatIstClock()), 15000)
+    return () => clearInterval(id)
+  }, [])
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 36)
+      if (window.scrollY < 120) {
+        setActive('home')
+      } else if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+        setActive('contact')
+      }
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   useEffect(() => {
-    const sections = allLinks
-      .map((l) => document.querySelector(l.href))
-      .filter(Boolean)
+    const sections = allLinks.map((l) => document.querySelector(l.href)).filter(Boolean)
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
           if (e.isIntersecting) setActive(e.target.id)
         })
       },
-      { rootMargin: '-40% 0px -55% 0px' }
+      { rootMargin: '-25% 0px -50% 0px' }
     )
     sections.forEach((s) => observer.observe(s))
     return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (mixerRef.current && !mixerRef.current.contains(e.target)) setMixerOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
   }, [])
 
   useEffect(() => {
@@ -45,34 +83,47 @@ export default function Navbar() {
     return () => { document.body.style.overflow = '' }
   }, [open])
 
+  const WeatherIcon = weather === 'storm' ? CloudLightning : weather === 'drizzle' ? CloudRain : Sun
+  const updateVol = (ch, val) => {
+    const num = Number(val)
+    setVolumes((prev) => ({ ...prev, [ch]: num }))
+    ambientAudio.setVolume(ch, num)
+  }
+
   return (
     <header
-      className={`fixed top-4 left-1/2 z-50 w-[min(94%,72rem)] -translate-x-1/2 rounded-2xl transition-all duration-500 ${
-        scrolled ? 'glass shadow-[0_8px_40px_rgba(139,61,255,0.15)]' : 'bg-transparent border border-transparent'
+      className={`fixed top-3.5 left-1/2 z-50 w-[min(95%,78rem)] -translate-x-1/2 rounded-2xl transition-all duration-400 ${
+        scrolled ? 'dusk-panel' : 'bg-[#10192c]/38 backdrop-blur-md border border-white/[0.07]'
       }`}
     >
-      <nav className="flex items-center justify-between px-5 py-3" aria-label="Main navigation">
-        <a href="#home" className="flex items-center gap-3" onClick={() => setOpen(false)}>
-          <span className="glow-border relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#8b3dff] to-[#24a8ff] font-display text-lg font-bold text-white shadow-[0_0_18px_rgba(139,61,255,0.5)]">
+      <nav className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5" aria-label="Main navigation">
+        <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff7a59] to-[#ffd180] font-display text-base font-bold text-[#101829] shadow-[0_0_20px_rgba(255,122,89,0.4)]">
             M
           </span>
-          <span className="font-display text-lg font-semibold tracking-wide text-white">
-            {profile.shortName}
-          </span>
+          <div className="leading-none">
+            <span className="font-display block text-sm font-semibold tracking-wide text-white">
+              {profile.shortName}
+            </span>
+            <span className="font-mono hidden text-[10px] tracking-[0.14em] text-[#ffd180]/80 sm:block">
+              DEL // {clock} IST
+            </span>
+          </div>
         </a>
 
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-0.5 lg:flex">
           {allLinks.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}
-                className={`relative rounded-lg px-4 py-2 text-sm transition-colors duration-300 ${
-                  active === l.href.slice(1) ? 'text-white' : 'text-[#c9c3e8]/70 hover:text-white'
+                onClick={() => ambientAudio.playUiClick(620)}
+                className={`relative rounded-lg px-3 py-1.5 text-[13px] transition-colors duration-200 ${
+                  active === l.href.slice(1) ? 'text-white' : 'text-[#d7e5f8]/70 hover:text-white'
                 }`}
               >
                 {l.label}
                 <span
-                  className={`absolute inset-x-4 -bottom-0.5 h-px bg-gradient-to-r from-[#8b3dff] to-[#24a8ff] transition-all duration-300 ${
+                  className={`absolute inset-x-3 -bottom-0.5 h-[2px] rounded-full bg-[#ff7a59] transition-opacity duration-200 ${
                     active === l.href.slice(1) ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
@@ -81,60 +132,144 @@ export default function Navbar() {
           ))}
         </ul>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {/* Weather switcher */}
+          <button
+            type="button"
+            onClick={() => {
+              ambientAudio.playUiClick(540)
+              onCycleWeather()
+            }}
+            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10px] tracking-wider text-[#d7e5f8]/90 uppercase transition-all hover:border-[#ffd180]/45 hover:text-white"
+            title="Cycle rooftop weather (Dusk / Drizzle / Storm)"
+            aria-label={`Weather mode: ${weather}. Click to change.`}
+          >
+            <WeatherIcon size={13} className={weather === 'dusk' ? 'text-[#ffd180]' : 'text-[#67d5ff]'} />
+            <span className="hidden sm:inline">{weather}</span>
+          </button>
+
+          {/* Terminal trigger */}
+          <button
+            type="button"
+            onClick={() => {
+              ambientAudio.playUiClick(680)
+              onOpenTerminal()
+            }}
+            aria-label="Open interactive terminal"
+            title="Rooftop Terminal (Ctrl+K or `)"
+            className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[#d7e5f8]/80 transition-all hover:border-[#ff7a59]/50 hover:text-[#ffd180]"
+          >
+            <Terminal size={15} />
+          </button>
+
+          {/* 3-Channel Sound Mixer */}
+          <div className="relative" ref={mixerRef}>
+            <button
+              type="button"
+              onClick={() => setMixerOpen((v) => !v)}
+              aria-label="Open ambient sound mixer"
+              title="3-Channel Ambient Sound Mixer"
+              className={`rounded-xl border p-2 transition-all ${
+                soundOn
+                  ? 'border-[#67d5ff]/45 bg-[#67d5ff]/12 text-[#67d5ff]'
+                  : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/75 hover:border-white/25 hover:text-white'
+              }`}
+            >
+              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+
+            {mixerOpen && (
+              <div className="dusk-panel absolute right-0 top-full mt-2.5 w-60 rounded-2xl p-4">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                  <span className="font-mono text-[10px] tracking-[0.16em] text-[#ffd180] uppercase">Audio Mixer</span>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSound(!soundOn)}
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase transition-colors ${
+                      soundOn ? 'bg-[#67d5ff]/20 text-[#67d5ff]' : 'bg-white/10 text-[#d7e5f8]/70'
+                    }`}
+                  >
+                    {soundOn ? 'Mute' : 'Enable'}
+                  </button>
+                </div>
+                <div className="mt-3 space-y-2.5">
+                  {[
+                    { key: 'rain', label: 'Rain' },
+                    { key: 'hum', label: 'City Hum' },
+                    { key: 'ui', label: 'UI Clicks' },
+                  ].map((ch) => (
+                    <label key={ch.key} className="block">
+                      <div className="mb-1 flex justify-between font-mono text-[10px] text-[#d7e5f8]/75">
+                        <span>{ch.label}</span>
+                        <span>{Math.round(volumes[ch.key] * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={volumes[ch.key]}
+                        onChange={(e) => updateVol(ch.key, e.target.value)}
+                        className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-white/15 accent-[#ff7a59]"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           <a
             href={profile.github}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub profile"
-            className="rounded-lg p-2 text-[#c9c3e8]/80 transition-all hover:bg-white/5 hover:text-white hover:shadow-[0_0_16px_rgba(139,61,255,0.35)]"
+            className="hidden rounded-xl p-2 text-[#d7e5f8]/75 transition-all hover:bg-white/8 hover:text-white sm:block"
           >
-            <Github size={19} />
+            <Github size={16} />
           </a>
-          <a
-            href={`mailto:${profile.email}`}
-            aria-label="Email Mayank"
-            className="hidden rounded-lg p-2 text-[#c9c3e8]/80 transition-all hover:bg-white/5 hover:text-white hover:shadow-[0_0_16px_rgba(36,168,255,0.35)] sm:block"
-          >
-            <Mail size={19} />
-          </a>
+
           <button
-            className="rounded-lg p-2 text-[#c9c3e8] md:hidden"
+            type="button"
+            className="rounded-xl p-2 text-[#d7e5f8] lg:hidden"
             onClick={() => setOpen(!open)}
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
           >
-            {open ? <X size={22} /> : <Menu size={22} />}
+            {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
 
       {/* Mobile menu */}
       <div
-        className={`glass absolute inset-x-4 top-full mt-2 max-h-[80vh] overflow-x-hidden overflow-y-auto rounded-2xl transition-all duration-400 md:hidden ${
-          open ? 'opacity-100' : 'pointer-events-none max-h-0 opacity-0'
+        className={`dusk-panel absolute inset-x-3 top-full mt-2 overflow-hidden rounded-2xl transition-all duration-300 lg:hidden ${
+          open ? 'max-h-[80vh] opacity-100' : 'pointer-events-none max-h-0 opacity-0'
         }`}
       >
-        <ul className="flex flex-col gap-1 p-4">
+        <ul className="flex flex-col gap-1 p-3">
           {allLinks.map((l) => (
             <li key={l.href}>
               <a
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className={`block rounded-lg px-4 py-3 text-sm transition-colors ${
-                  active === l.href.slice(1) ? 'bg-white/5 text-white' : 'text-[#c9c3e8]/80'
+                className={`block rounded-xl px-4 py-2.5 text-sm transition-colors ${
+                  active === l.href.slice(1) ? 'bg-white/8 text-white' : 'text-[#d7e5f8]/80'
                 }`}
               >
                 {l.label}
               </a>
             </li>
           ))}
-          <li className="mt-2 flex items-center gap-3 border-t border-white/10 pt-3 px-4">
-            <a href={profile.github} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-[#c9c3e8]">
-              <Github size={17} /> GitHub
+          <li className="mt-1 flex items-center gap-4 border-t border-white/10 px-4 pt-3 pb-1 text-xs text-[#d7e5f8]/80">
+            <a href={profile.github} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5">
+              <Github size={15} /> GitHub
             </a>
-            <a href={profile.discordUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-[#c9c3e8]">
-              <MessageCircle size={17} /> Discord
+            <a href={`mailto:${profile.email}`} className="flex items-center gap-1.5">
+              <Mail size={15} /> Email
+            </a>
+            <a href={profile.discordUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5">
+              <MessageCircle size={15} /> Discord
             </a>
           </li>
         </ul>
