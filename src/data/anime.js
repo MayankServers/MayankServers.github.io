@@ -127,6 +127,9 @@ export const anime = [
   { title: 'Sentenced to Be a Hero', genres: ['Fantasy', 'Action'] },
   { title: 'No Longer Allowed in Another World', genres: ['Isekai', 'Fantasy', 'Comedy'] },
   { title: 'I Was Reincarnated as the 7th Prince so I Can Take My Time Perfecting My Magical Ability', genres: ['Isekai', 'Fantasy', 'Action'] },
+  { title: 'Vermeil in Gold', genres: ['Fantasy', 'Romance'] },
+  { title: 'Chained Soldier', genres: ['Action', 'Fantasy', 'Romance'] },
+  { title: 'Mission: Yozakura Family', genres: ['Action', 'Comedy', 'Romance'] },
 ]
   .map((a) => ({ ...a, status: 'Watched' }))
   .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
