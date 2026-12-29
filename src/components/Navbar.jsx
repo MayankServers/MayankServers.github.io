@@ -31,6 +31,7 @@ function formatIstClock() {
 
 export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundOn, onToggleSound }) {
   const [scrolled, setScrolled] = useState(false)
+  const [scrollProg, setScrollProg] = useState(0)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState('home')
   const [clock, setClock] = useState(formatIstClock)
@@ -45,10 +46,13 @@ export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundO
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 36)
-      if (window.scrollY < 120) {
+      const y = window.scrollY || 0
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      setScrolled(y > 36)
+      setScrollProg(Math.max(0, Math.min(1, y / max)))
+      if (y < 120) {
         setActive('home')
-      } else if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+      } else if (window.innerHeight + y >= document.documentElement.scrollHeight - 40) {
         setActive('contact')
       }
     }
@@ -92,10 +96,17 @@ export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundO
 
   return (
     <header
-      className={`fixed top-3.5 left-1/2 z-50 w-[min(95%,78rem)] -translate-x-1/2 rounded-2xl transition-all duration-400 ${
-        scrolled ? 'dusk-panel' : 'bg-[#10192c]/38 backdrop-blur-md border border-white/[0.07]'
+      className={`fixed top-3.5 left-1/2 z-50 w-[min(95%,82rem)] -translate-x-1/2 overflow-visible rounded-2xl transition-all duration-400 ${
+        scrolled ? 'dusk-panel hud-corners' : 'glass'
       }`}
     >
+      {/* Live scroll progress beam */}
+      <div className="pointer-events-none absolute inset-x-4 top-0 h-[1.5px] overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+        <div
+          className="h-full bg-gradient-to-r from-[#ff7a59] via-[#ffd180] to-[#67d5ff] transition-transform duration-100 ease-out"
+          style={{ transform: `scaleX(${scrollProg})`, transformOrigin: 'left' }}
+        />
+      </div>
       <nav className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5" aria-label="Main navigation">
         <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff7a59] to-[#ffd180] font-display text-base font-bold text-[#101829] shadow-[0_0_20px_rgba(255,122,89,0.4)]">

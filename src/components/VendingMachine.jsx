@@ -55,7 +55,8 @@ export default function VendingMachine({ weather, onCycleWeather, onOpenTerminal
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.95 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-3 w-[min(90vw,310px)] overflow-hidden rounded-2xl border border-white/15 bg-[#0f1829]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+            className="dusk-panel hud-corners relative mb-3 w-[min(90vw,310px)] overflow-hidden rounded-2xl border border-white/18 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.7)]"
+            style={{ backgroundColor: 'rgba(13, 21, 38, 0.94)' }}
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
               <div>

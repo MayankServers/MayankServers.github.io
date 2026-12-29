@@ -247,7 +247,7 @@ export default function AnimeUniverse() {
         </motion.div>
 
         {/* Search + tactile genre switches */}
-        <div className="dusk-panel mt-9 space-y-3.5 rounded-2xl p-4 sm:p-5">
+        <div className="dusk-panel hud-corners relative mt-9 space-y-3.5 rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full max-w-md">
               <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#d7e5f8]/50" />
@@ -256,7 +256,7 @@ export default function AnimeUniverse() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by title..."
                 aria-label="Search anime by title"
-                className="w-full rounded-xl border border-white/15 bg-[#0e1729]/85 py-2.5 pl-10 pr-4 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors focus:border-[#ff7a59]/75"
+                className="dusk-input w-full rounded-xl py-2.5 pl-10 pr-4 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors"
               />
             </div>
             <span className="font-mono text-[11px] text-[#ffd180]/80">
@@ -289,19 +289,17 @@ export default function AnimeUniverse() {
               No titles match your search.
             </p>
           ) : (
-            <motion.div layout className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              <AnimatePresence mode="popLayout">
-                {filtered.map((a) => (
-                  <Poster
-                    key={a.title}
-                    item={a}
-                    meta={metaMap[a.title]}
-                    onOpen={setSelected}
-                    onMetadata={requestMetadata}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {filtered.map((a) => (
+                <Poster
+                  key={a.title}
+                  item={a}
+                  meta={metaMap[a.title]}
+                  onOpen={setSelected}
+                  onMetadata={requestMetadata}
+                />
+              ))}
+            </div>
           )}
         </div>
 

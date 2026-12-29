@@ -62,7 +62,7 @@ export default function Journey() {
           </p>
         </motion.div>
 
-        <div className="dusk-panel relative mt-12 overflow-hidden rounded-3xl p-6 sm:p-10">
+        <div className="dusk-panel hud-corners relative mt-12 overflow-hidden rounded-3xl p-6 sm:p-10">
           {/* Rail header strip */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4 font-mono text-[11px] text-[#d7e5f8]/70">
             <span className="flex items-center gap-2 text-[#ffd180]">

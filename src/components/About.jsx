@@ -46,7 +46,7 @@ export default function About() {
 
         <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-14">
           <div>
-            <div className="dusk-panel rounded-3xl p-7 sm:p-8">
+            <div className="dusk-panel hud-corners ambient-glint relative overflow-hidden rounded-3xl p-7 sm:p-8">
               {profile.about.map((para, i) => (
                 <motion.p
                   key={i}

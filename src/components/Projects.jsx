@@ -142,7 +142,7 @@ export default function Projects() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-60px' }}
               transition={{ duration: 0.85 }}
-              className="dusk-panel glow-border holo-sweep relative mt-6 overflow-hidden rounded-3xl p-8 md:p-10"
+              className="dusk-panel hud-corners glow-border holo-sweep ambient-glint relative mt-6 overflow-hidden rounded-3xl p-8 md:p-10"
             >
               <div
                 className="pointer-events-none absolute inset-0 opacity-70"

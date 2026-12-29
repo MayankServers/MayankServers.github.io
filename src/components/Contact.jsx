@@ -78,8 +78,18 @@ export default function Contact() {
 
           <p className="font-mono text-xs tracking-[0.28em] text-[#67d5ff] uppercase">08 · Radio Tower</p>
           <h2 className="font-display mt-3 text-4xl font-bold text-white sm:text-6xl">
-            Let's <span className="text-[#ff8e6e]">connect</span>
+            Let's <span className="shinkai-shimmer">connect</span>
           </h2>
+          {/* Animated broadcast equalizer waveform */}
+          <div className="mx-auto mt-4 flex h-5 items-end justify-center gap-1" aria-hidden="true">
+            {[0, 0.25, 0.5, 0.15, 0.4, 0.65, 0.2].map((d, i) => (
+              <span
+                key={i}
+                className="wave-bar w-1 rounded-full bg-gradient-to-t from-[#ff7a59] to-[#ffd180]"
+                style={{ height: `${10 + (i % 3) * 5}px`, animationDelay: `${d}s` }}
+              />
+            ))}
+          </div>
           <p className="mx-auto mt-4 max-w-lg text-[#d7e5f8]/85">
             Always open to discussing new projects, infrastructure ideas, or a good anime recommendation.
           </p>
@@ -89,7 +99,7 @@ export default function Contact() {
           <div className="flex flex-col gap-4">
             <a
               href={`mailto:${profile.email}`}
-              className="dusk-panel glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
+              className="dusk-panel hud-corners glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ff7a59]/18 text-[#ff8e6e]">
                 <Mail size={19} />
@@ -104,7 +114,7 @@ export default function Contact() {
               href={profile.github}
               target="_blank"
               rel="noopener noreferrer"
-              className="dusk-panel glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
+              className="dusk-panel hud-corners glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ffd180]/16 text-[#ffd180]">
                 <Github size={19} />
@@ -119,7 +129,7 @@ export default function Contact() {
               href={profile.discordUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="dusk-panel glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
+              className="dusk-panel hud-corners glow-border holo-sweep flex items-center gap-4 rounded-2xl p-5"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#67d5ff]/16 text-[#67d5ff]">
                 <MessageCircle size={19} />
@@ -138,21 +148,21 @@ export default function Contact() {
           <form
             ref={formRef}
             onSubmit={onSubmit}
-            className="dusk-panel glow-border flex flex-col gap-4 rounded-2xl p-6"
+            className="dusk-panel hud-corners glow-border flex flex-col gap-4 rounded-2xl p-6"
           >
             <input
               type="text"
               name="name"
               placeholder="Your Name"
               required
-              className="rounded-xl border border-white/12 bg-[#0e1729]/75 px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors focus:border-[#ff7a59]/70"
+              className="dusk-input rounded-xl px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors"
             />
             <input
               type="email"
               name="email"
               placeholder="Your Email"
               required
-              className="rounded-xl border border-white/12 bg-[#0e1729]/75 px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors focus:border-[#ff7a59]/70"
+              className="dusk-input rounded-xl px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors"
             />
             <input type="hidden" name="_subject" value="New message from mayank.is-a.dev" />
             <textarea
@@ -160,7 +170,7 @@ export default function Contact() {
               placeholder="Your Message"
               rows="5"
               required
-              className="resize-none rounded-xl border border-white/12 bg-[#0e1729]/75 px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors focus:border-[#ff7a59]/70"
+              className="dusk-input resize-none rounded-xl px-4 py-3 text-sm text-white placeholder-[#d7e5f8]/45 outline-none transition-colors"
             />
             <button
               type="submit"

@@ -13,10 +13,20 @@
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
+/* Full edge-to-edge viewport baseline (zero side/bottom gaps across aspect ratios) */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100dvh;
+  background: #101a2e;
+}
+
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
-  background: #101a2e;
 }
 
 html.lenis,
@@ -29,7 +39,6 @@ html.lenis body {
 }
 
 body {
-  background: #101a2e;
   color: #f4f7fb;
   font-family: var(--font-body);
   overflow-x: hidden;
@@ -43,15 +52,15 @@ main > section {
 main > section:not(:last-child)::before {
   position: absolute;
   top: 0;
-  left: 8%;
-  width: 84%;
+  left: 6%;
+  width: 88%;
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 122, 89, 0.2),
-    rgba(255, 209, 128, 0.22),
-    rgba(103, 213, 255, 0.14),
+    rgba(255, 122, 89, 0.25),
+    rgba(255, 209, 128, 0.32),
+    rgba(103, 213, 255, 0.18),
     transparent
   );
   content: '';
@@ -59,7 +68,7 @@ main > section:not(:last-child)::before {
 }
 
 ::selection {
-  background: rgba(255, 122, 89, 0.36);
+  background: rgba(255, 122, 89, 0.38);
   color: #fff;
 }
 
@@ -81,77 +90,151 @@ main > section:not(:last-child)::before {
   font-family: var(--font-mono);
 }
 
-/* Shinkai dusk frosted glass surfaces */
-.dusk-panel {
-  background: rgba(16, 25, 44, 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 48px rgba(7, 11, 22, 0.34);
+@layer components {
+  /*
+   * Fast GPU-cached Shinkai Dusk Architectural Glass:
+   * Brushed diagonal rain-glass hatch + fine micro-dot architectural weave
+   * + warm tungsten top bevel + subtle cool cyan puddle reflection bottom lip.
+   */
+  .dusk-panel {
+    background-color: rgba(14, 22, 40, 0.82);
+    background-image:
+      radial-gradient(rgba(255, 232, 198, 0.045) 1px, transparent 1px),
+      repeating-linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.022) 0px,
+        rgba(255, 255, 255, 0.022) 1px,
+        transparent 1px,
+        transparent 12px
+      ),
+      linear-gradient(165deg, rgba(255, 209, 128, 0.09) 0%, rgba(16, 26, 46, 0) 38%, rgba(103, 213, 255, 0.065) 100%);
+    background-size: 16px 16px, auto, auto;
+    backdrop-filter: blur(10px) saturate(1.12);
+    -webkit-backdrop-filter: blur(10px) saturate(1.12);
+    border: 1px solid rgba(255, 232, 198, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 224, 178, 0.22),
+      inset 0 -1px 0 rgba(103, 213, 255, 0.12),
+      0 20px 48px rgba(6, 10, 22, 0.44);
+  }
+
+  /* Machined corner ticks inspired by the rooftop holo signs */
+  .hud-corners::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      linear-gradient(#ff8e6e, #ff8e6e) top left / 14px 1.5px no-repeat,
+      linear-gradient(#ff8e6e, #ff8e6e) top left / 1.5px 14px no-repeat,
+      linear-gradient(#67d5ff, #67d5ff) bottom right / 14px 1.5px no-repeat,
+      linear-gradient(#67d5ff, #67d5ff) bottom right / 1.5px 14px no-repeat;
+    opacity: 0.72;
+    transition: opacity 0.3s ease;
+  }
+  .hud-corners:hover::after {
+    opacity: 1;
+  }
+
+  .glass {
+    background-color: rgba(17, 27, 46, 0.66);
+    background-image:
+      repeating-linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        transparent 1px,
+        transparent 12px
+      ),
+      linear-gradient(180deg, rgba(255, 220, 175, 0.075) 0%, transparent 45%);
+    backdrop-filter: blur(8px) saturate(1.1);
+    -webkit-backdrop-filter: blur(8px) saturate(1.1);
+    border: 1px solid rgba(255, 232, 198, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 224, 178, 0.14);
+  }
+
+  .glow-border {
+    position: relative;
+  }
+  .glow-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 122, 89, 0.48),
+      rgba(255, 209, 128, 0.2),
+      rgba(103, 213, 255, 0.3)
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.45;
+    transition: opacity 0.32s ease;
+  }
+  .glow-border:hover::before {
+    opacity: 0.95;
+  }
+
+  /* Holographic diagonal sheen sweep on hover */
+  .holo-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+  .holo-sweep::after {
+    content: '';
+    position: absolute;
+    inset: -40%;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgba(255, 209, 128, 0.11) 48%,
+      rgba(103, 213, 255, 0.14) 52%,
+      transparent 62%
+    );
+    transform: translateX(-85%);
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .holo-sweep:hover::after {
+    transform: translateX(85%);
+  }
+
+  /* CRT scanline texture overlay for the interactive terminal */
+  .crt-surface {
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      ),
+      radial-gradient(ellipse at center, rgba(22, 34, 58, 0.4) 0%, rgba(8, 13, 25, 0.85) 100%);
+  }
+
+  /* Tactile smoked-metal recessed inputs */
+  .dusk-input {
+    background-color: rgba(9, 15, 28, 0.84);
+    background-image: linear-gradient(180deg, rgba(4, 8, 18, 0.55) 0%, transparent 45%);
+    border: 1px solid rgba(255, 230, 198, 0.14);
+    box-shadow: inset 0 2px 8px rgba(4, 8, 18, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .dusk-input:focus {
+    border-color: rgba(255, 122, 89, 0.78);
+    box-shadow: inset 0 2px 8px rgba(4, 8, 18, 0.45), 0 0 0 3px rgba(255, 122, 89, 0.15);
+  }
 }
 
-.glass {
-  background: rgba(19, 29, 50, 0.56);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.glow-border {
-  position: relative;
-}
-.glow-border::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 122, 89, 0.42),
-    rgba(255, 209, 128, 0.16),
-    rgba(103, 213, 255, 0.24)
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0.45;
-  transition: opacity 0.35s ease;
-}
-.glow-border:hover::before {
-  opacity: 0.95;
-}
-
-/* Holographic diagonal sheen sweep on hover */
-.holo-sweep {
-  position: relative;
-  overflow: hidden;
-}
-.holo-sweep::after {
-  content: '';
-  position: absolute;
-  inset: -40%;
-  background: linear-gradient(
-    115deg,
-    transparent 38%,
-    rgba(255, 209, 128, 0.09) 48%,
-    rgba(103, 213, 255, 0.12) 52%,
-    transparent 62%
-  );
-  transform: translateX(-85%);
-  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-.holo-sweep:hover::after {
-  transform: translateX(85%);
-}
-
-/* Coral & slate buttons */
+/* Textured buttons */
 .btn-glow {
   position: relative;
   overflow: hidden;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, background 0.28s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
 }
 .btn-glow:hover {
   transform: translateY(-2px);
@@ -161,45 +244,73 @@ main > section:not(:last-child)::before {
 }
 
 .btn-primary {
-  background: linear-gradient(120deg, #ff7a59, #f2995a 65%, #ffd180);
-  color: #111827;
+  background:
+    repeating-linear-gradient(120deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 10px),
+    linear-gradient(120deg, #ff7a59, #f2995a 60%, #ffd180);
+  color: #101829;
   font-weight: 600;
-  box-shadow: 0 10px 30px rgba(255, 122, 89, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 30px rgba(255, 122, 89, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .btn-primary:hover {
-  box-shadow: 0 14px 38px rgba(255, 122, 89, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 0 14px 40px rgba(255, 122, 89, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .btn-secondary {
-  background: rgba(20, 31, 52, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
+  background-color: rgba(18, 28, 48, 0.72);
+  background-image:
+    repeating-linear-gradient(120deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 10px),
+    linear-gradient(180deg, rgba(255, 224, 178, 0.08) 0%, transparent 60%);
+  border: 1px solid rgba(255, 232, 198, 0.18);
+  backdrop-filter: blur(10px);
   color: #f4f7fb;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 178, 0.14);
 }
 .btn-secondary:hover {
-  border-color: rgba(103, 213, 255, 0.55);
-  box-shadow: 0 8px 26px rgba(103, 213, 255, 0.18);
-}
-
-/* Subtle warm accent text (solid clean tone with crisp legibility) */
-.accent-coral {
-  color: #ff8e6e;
-}
-.accent-tungsten {
-  color: #ffd180;
-}
-.accent-sky {
-  color: #67d5ff;
+  border-color: rgba(103, 213, 255, 0.62);
+  box-shadow: 0 8px 26px rgba(103, 213, 255, 0.2), inset 0 1px 0 rgba(103, 213, 255, 0.28);
 }
 
 /* Status dot pulse */
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(103, 213, 255, 0.45); }
+  0% { box-shadow: 0 0 0 0 rgba(103, 213, 255, 0.5); }
   70% { box-shadow: 0 0 0 8px rgba(103, 213, 255, 0); }
   100% { box-shadow: 0 0 0 0 rgba(103, 213, 255, 0); }
 }
 .status-dot {
   animation: pulse-ring 2.2s infinite;
+}
+
+/* Subtle warm headline shimmer */
+@keyframes coral-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.shinkai-shimmer {
+  background: linear-gradient(110deg, #ff7a59 0%, #ffd180 42%, #ff9370 72%, #ff7a59 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: coral-shimmer 7s ease-in-out infinite;
+}
+
+/* Subtle ambient glass glint animation on featured cards */
+@keyframes glint-bar {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  12% { opacity: 1; }
+  28% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+}
+.ambient-glint::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 224, 178, 0.08), transparent);
+  animation: glint-bar 9s ease-in-out infinite;
+  pointer-events: none;
 }
 
 /* Custom cursor */
@@ -219,11 +330,11 @@ main > section:not(:last-child)::before {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 122, 89, 0.55);
+  border: 1px solid rgba(255, 122, 89, 0.58);
   pointer-events: none;
   z-index: 9998;
   transform: translate(-50%, -50%);
-  transition: width 0.28s ease, height 0.28s ease, border-color 0.28s ease, opacity 0.28s;
+  transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease;
 }
 
 /* Scroll indicator */
@@ -242,7 +353,7 @@ main > section:not(:last-child)::before {
   50% { transform: translateY(-9px); }
 }
 .float-slow {
-  animation: float-y 6.5s ease-in-out infinite;
+  animation: float-y 6.2s ease-in-out infinite;
 }
 
 /* Transit pulse on Journey rail */
@@ -253,7 +364,17 @@ main > section:not(:last-child)::before {
   100% { transform: translateY(1200%); opacity: 0; }
 }
 .rail-pulse {
-  animation: rail-pulse 5.5s linear infinite;
+  animation: rail-pulse 5.2s linear infinite;
+}
+
+/* Radio wave equalizer animation */
+@keyframes wave-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.wave-bar {
+  transform-origin: bottom;
+  animation: wave-bar 1.3s ease-in-out infinite;
 }
 
 @keyframes orbit-spin {

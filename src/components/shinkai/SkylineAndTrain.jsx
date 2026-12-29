@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { skylineWindowVertexShader, skylineWindowFragmentShader } from './shaders/skylineWindowShader.js'
@@ -6,18 +6,23 @@ import { skylineWindowVertexShader, skylineWindowFragmentShader } from './shader
 const TOWER_COUNT = 78
 const TRAFFIC_COUNT = 54
 
-export default function SkylineAndTrain({ weather, fogColor }) {
+export default function SkylineAndTrain({ weather, fogColor, lightningRef }) {
   const towersRef = useRef()
   const trafficRef = useRef()
   const trainRef = useRef()
   const dummy = useMemo(() => new THREE.Object3D(), [])
+  const tmpFogColor = useMemo(() => new THREE.Color(fogColor), [])
+  const headlightColor = useMemo(() => new THREE.Color('#ffe7bd'), [])
+  const taillightColor = useMemo(() => new THREE.Color('#ff6f59'), [])
 
   const towerUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
       uStorm: { value: 0 },
+      uDrizzle: { value: 0 },
+      uLightning: { value: 0 },
       uFogColor: { value: new THREE.Color(fogColor) },
-      uFogDensity: { value: 0.0135 },
+      uFogDensity: { value: 0.0125 },
     }),
     [fogColor]
   )
@@ -31,7 +36,6 @@ export default function SkylineAndTrain({ weather, fogColor }) {
       new THREE.Color('#25314d'),
       new THREE.Color('#1a2538'),
     ]
-    // Deterministic seeded PRNG for consistent Shinkai skyline framing
     let seed = 4219
     const rand = () => {
       seed = (seed * 16807) % 2147483647
@@ -45,7 +49,6 @@ export default function SkylineAndTrain({ weather, fogColor }) {
       const z = -Math.cos(spread) * radius - 10
       const w = 2.8 + rand() * 4.8
       const d = 2.8 + rand() * 4.8
-      // Valley framing: shorter towers near center open up Shinkai sunset & drifting clouds
       const valley = Math.min(1, Math.abs(spread) / 0.42)
       const h = (8 + rand() * 14) + valley * (8 + rand() * 18)
       data.push({ x, z, w, h, d, y: h / 2 - 12 })
@@ -74,60 +77,64 @@ export default function SkylineAndTrain({ weather, fogColor }) {
     })
   }, [])
 
-  // Populate instanced tower matrices & colors once
-  useMemo(() => {
-    // deferred to useFrame guard on first mount
-  }, [])
+  useEffect(() => {
+    if (!towersRef.current) return
+    towerData.forEach((tw, i) => {
+      dummy.position.set(tw.x, tw.y, tw.z)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(tw.w, tw.h, tw.d)
+      dummy.updateMatrix()
+      towersRef.current.setMatrixAt(i, dummy.matrix)
+    })
+    towersRef.current.instanceMatrix.needsUpdate = true
+    towersRef.current.geometry.setAttribute(
+      'aTowerColor',
+      new THREE.InstancedBufferAttribute(towerColors, 3)
+    )
+  }, [towerData, towerColors, dummy])
 
-  const initializedRef = useRef(false)
+  useEffect(() => {
+    if (!trafficRef.current) return
+    for (let i = 0; i < TRAFFIC_COUNT; i += 1) {
+      trafficRef.current.setColorAt(i, trafficData[i].dir > 0 ? headlightColor : taillightColor)
+    }
+    if (trafficRef.current.instanceColor) trafficRef.current.instanceColor.needsUpdate = true
+  }, [trafficData, headlightColor, taillightColor])
 
   useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
     towerUniforms.uTime.value = t
     towerUniforms.uStorm.value = THREE.MathUtils.lerp(
       towerUniforms.uStorm.value,
-      weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.35 : 0.0,
+      weather === 'storm' ? 1.0 : 0.0,
       0.04
     )
-    towerUniforms.uFogColor.value.lerp(new THREE.Color(fogColor), 0.05)
+    towerUniforms.uDrizzle.value = THREE.MathUtils.lerp(
+      towerUniforms.uDrizzle.value,
+      weather === 'drizzle' ? 1.0 : 0.0,
+      0.04
+    )
+    towerUniforms.uLightning.value = lightningRef?.current || 0
+    tmpFogColor.set(fogColor)
+    towerUniforms.uFogColor.value.lerp(tmpFogColor, 0.05)
 
-    if (towersRef.current && !initializedRef.current) {
-      towerData.forEach((tw, i) => {
-        dummy.position.set(tw.x, tw.y, tw.z)
-        dummy.rotation.set(0, 0, 0)
-        dummy.scale.set(tw.w, tw.h, tw.d)
-        dummy.updateMatrix()
-        towersRef.current.setMatrixAt(i, dummy.matrix)
-      })
-      towersRef.current.instanceMatrix.needsUpdate = true
-      towersRef.current.geometry.setAttribute(
-        'aTowerColor',
-        new THREE.InstancedBufferAttribute(towerColors, 3)
-      )
-      initializedRef.current = true
-    }
-
-    // Move flying traffic lanes softly
+    // Move flying traffic light streaks (zero allocations per frame)
     if (trafficRef.current) {
-      const col = new THREE.Color()
       for (let i = 0; i < TRAFFIC_COUNT; i += 1) {
         const car = trafficData[i]
-        car.x += car.speed * Math.min(delta, 0.05)
+        car.x += car.speed * dt
         if (car.x > 58) car.x = -58
         if (car.x < -58) car.x = 58
         dummy.position.set(car.x, car.y, car.z)
         dummy.rotation.set(0, 0, 0)
-        dummy.scale.set(car.len, 0.09, 0.09)
+        dummy.scale.set(car.len, 0.075, 0.075)
         dummy.updateMatrix()
         trafficRef.current.setMatrixAt(i, dummy.matrix)
-        col.set(car.dir > 0 ? '#ffe7bd' : '#ff6f59')
-        trafficRef.current.setColorAt(i, col)
       }
       trafficRef.current.instanceMatrix.needsUpdate = true
-      if (trafficRef.current.instanceColor) trafficRef.current.instanceColor.needsUpdate = true
     }
 
-    // Continuous elevated Shinkai sky-train sweep
     if (trainRef.current) {
       const cycle = (t * 0.068) % 1
       trainRef.current.position.x = -58 + cycle * 116

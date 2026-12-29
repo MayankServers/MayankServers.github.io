@@ -29,7 +29,7 @@ export default function Hero({ weather, onOpenTerminal, onCycleWeather }) {
             className="font-display mt-3 text-6xl font-bold leading-[0.98] tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(8,12,24,0.68)] sm:text-7xl lg:text-[5.8rem]"
           >
             {profile.shortName}
-            <span className="block text-[#ff8e6e]">{profile.name.split(' ')[1]}</span>
+            <span className="shinkai-shimmer block">{profile.name.split(' ')[1]}</span>
           </motion.h1>
 
           <motion.p

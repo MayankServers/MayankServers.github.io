@@ -152,10 +152,10 @@ export default function RooftopTerminal({ open, onClose, weather, onSetWeather, 
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="dusk-panel flex h-[min(78vh,520px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/12 shadow-[0_32px_90px_rgba(0,0,0,0.55)]"
+            className="dusk-panel hud-corners relative flex h-[min(78vh,520px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-[0_32px_90px_rgba(0,0,0,0.65)]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#101829]/80 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#0d1526]/90 px-4 py-3">
               <div className="flex items-center gap-2.5 font-mono text-xs text-[#ffd180]">
                 <Terminal size={14} className="text-[#ff7a59]" />
                 <span>mayank@shinkai-roof:~</span>
@@ -172,7 +172,7 @@ export default function RooftopTerminal({ open, onClose, weather, onSetWeather, 
             </div>
 
             {/* Output buffer */}
-            <div ref={scrollRef} className="flex-1 space-y-1.5 overflow-y-auto px-4 py-4 font-mono text-xs leading-relaxed">
+            <div ref={scrollRef} className="crt-surface flex-1 space-y-1.5 overflow-y-auto px-4 py-4 font-mono text-xs leading-relaxed">
               {history.map((line, i) => (
                 <pre
                   key={i}

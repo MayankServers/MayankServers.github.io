@@ -5,6 +5,7 @@ import { skyVertexShader, skyFragmentShader } from './shaders/skyShader.js'
 import RooftopEnvironment from './RooftopEnvironment.jsx'
 import SkylineAndTrain from './SkylineAndTrain.jsx'
 import WeatherEffects from './WeatherEffects.jsx'
+import SkyAnimations from './SkyAnimations.jsx'
 import CompanionDrone from './CompanionDrone.jsx'
 import CameraRig from './CameraRig.jsx'
 import { usePageVisible, usePrefersReducedMotion, useQualityTier } from '../../hooks/useEnvironment.js'
@@ -38,8 +39,8 @@ function SkyDome({ weather, lightningRef }) {
   })
 
   return (
-    <mesh scale={140}>
-      <sphereGeometry args={[1, 32, 24]} />
+    <mesh scale={145}>
+      <sphereGeometry args={[1, 36, 26]} />
       <shaderMaterial
         vertexShader={skyVertexShader}
         fragmentShader={skyFragmentShader}
@@ -76,23 +77,23 @@ function ShinkaiWorld({ tier, pointerRef, weather, active }) {
   return (
     <>
       <color attach="background" args={[fogColor]} />
-      <fogExp2 attach="fog" args={[fogColor, weather === 'storm' ? 0.019 : 0.0135]} />
+      <fogExp2 attach="fog" args={[fogColor, weather === 'storm' ? 0.017 : 0.012]} />
 
       <SkyDome weather={weather} lightningRef={lightningRef} />
       <LightningController weather={weather} lightningRef={lightningRef} />
 
-      {/* Shinkai Dusk balanced lighting: cool twilight zenith + warm coral key + sky-cyan rim */}
-      <hemisphereLight args={['#8fb2e6', '#2a2230', weather === 'storm' ? 0.55 : 0.92]} />
+      <hemisphereLight args={['#8fb2e6', '#2a2230', weather === 'storm' ? 0.58 : 0.95]} />
       <directionalLight
         position={[18, 12, -28]}
-        intensity={weather === 'storm' ? 0.85 : 2.1}
+        intensity={weather === 'storm' ? 0.9 : 2.15}
         color={weather === 'storm' ? '#8eb4f0' : '#ff9970'}
       />
-      <directionalLight position={[-14, 9, 12]} intensity={0.75} color="#67d5ff" />
-      <ambientLight intensity={weather === 'storm' ? 0.25 : 0.36} color="#b9c8e8" />
+      <directionalLight position={[-14, 9, 12]} intensity={0.82} color="#67d5ff" />
+      <ambientLight intensity={weather === 'storm' ? 0.28 : 0.4} color="#b9c8e8" />
 
-      <RooftopEnvironment tier={tier} weather={weather} />
-      <SkylineAndTrain weather={weather} fogColor={fogColor} />
+      <RooftopEnvironment tier={tier} weather={weather} lightningRef={lightningRef} />
+      <SkylineAndTrain weather={weather} fogColor={fogColor} lightningRef={lightningRef} />
+      <SkyAnimations weather={weather} />
       <WeatherEffects tier={tier} weather={weather} scrollVelRef={scrollVelRef} />
       <CompanionDrone pointerRef={pointerRef} active={active} />
       <CameraRig pointerRef={pointerRef} scrollVelRef={scrollVelRef} active={active} />
@@ -123,8 +124,8 @@ export function ShinkaiFallback({ weather = 'dusk' }) {
         : 'linear-gradient(180deg, #101a2e 0%, #233152 46%, #8e5259 68%, #e88462 79%, #182339 100%)'
   return (
     <div
-      className="fixed inset-0 -z-10 transition-all duration-1000"
-      style={{ background: grad }}
+      className="fixed inset-0 z-0 transition-all duration-1000"
+      style={{ background: grad, width: '100vw', height: '100dvh' }}
       aria-hidden="true"
     />
   )
@@ -144,16 +145,22 @@ export default function ShinkaiScene({ pointerRef, weather }) {
     return <ShinkaiFallback weather={weather} />
   }
 
-  const dpr = tier === 'high' ? [1, 1.75] : tier === 'mid' ? [1, 1.25] : 1
+  const dpr = tier === 'high' ? [1, 1.5] : tier === 'mid' ? [1, 1.2] : 1
   const active = visible && !reduced
 
   return (
     <SceneErrorBoundary fallback={<ShinkaiFallback weather={weather} />}>
-      <div className="fixed inset-0 z-0" aria-hidden="true">
+      <div
+        className="fixed inset-0 z-0 overflow-hidden"
+        style={{ width: '100vw', height: '100dvh', minHeight: '100vh' }}
+        aria-hidden="true"
+      >
         <Canvas
-          camera={{ position: [0.4, 2.35, 6.2], fov: 46, near: 0.1, far: 220 }}
+          camera={{ position: [0.4, 2.35, 6.2], fov: 46, near: 0.1, far: 240 }}
           dpr={dpr}
           frameloop={active ? 'always' : 'never'}
+          resize={{ scroll: true, debounce: 0 }}
+          style={{ width: '100%', height: '100%', display: 'block' }}
           gl={{
             antialias: tier !== 'low',
             powerPreference: 'high-performance',
@@ -176,8 +183,10 @@ export default function ShinkaiScene({ pointerRef, weather }) {
         <div
           className="pointer-events-none fixed inset-0"
           style={{
+            width: '100vw',
+            height: '100dvh',
             background:
-              'radial-gradient(ellipse 52% 72% at 16% 48%, rgba(10,16,30,0.52) 0%, rgba(10,16,30,0.18) 58%, transparent 85%), linear-gradient(180deg, rgba(12,19,35,0.22) 0%, rgba(14,22,38,0.12) 40%, rgba(11,17,31,0.5) 100%)',
+              'radial-gradient(ellipse 52% 72% at 16% 48%, rgba(10,16,30,0.52) 0%, rgba(10,16,30,0.18) 58%, transparent 85%), linear-gradient(180deg, rgba(12,19,35,0.2) 0%, rgba(14,22,38,0.08) 42%, rgba(11,17,31,0.46) 100%)',
           }}
         />
       </div>
