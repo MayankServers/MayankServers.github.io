@@ -130,6 +130,10 @@ export const anime = [
   { title: 'Vermeil in Gold', genres: ['Fantasy', 'Romance'] },
   { title: 'Chained Soldier', genres: ['Action', 'Fantasy', 'Romance'] },
   { title: 'Mission: Yozakura Family', genres: ['Action', 'Comedy', 'Romance'] },
+  { title: 'The Quintessential Quintuplets', genres: ['Comedy', 'Romance', 'Slice of Life'] },
+  { title: 'Campfire Cooking in Another World with My Absurd Skill', genres: ['Isekai', 'Adventure', 'Comedy'] },
+  { title: 'High School Prodigies Have It Easy Even In Another World', genres: ['Isekai', 'Action', 'Fantasy'] },
+  { title: 'Prison School', genres: ['Comedy', 'Slice of Life'] },
 ]
   .map((a) => ({ ...a, status: 'Watched' }))
   .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
