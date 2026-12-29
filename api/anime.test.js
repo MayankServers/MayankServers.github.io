@@ -260,6 +260,32 @@ test('prefers official TV matches over synonym and movie hits', async () => {
   assert.equal(response.body.anilistId, 101922)
 })
 
+test('matches titles when AniList includes a leading article', async () => {
+  anilistMockResponse = {
+    data: {
+      Page: {
+        media: [{
+          ...anilistResponse.data.Page.media[0],
+          id: 153332,
+          format: 'TV',
+          title: {
+            english: 'The Aristocrat’s Otherworldly Adventure: Serving Gods Who Go Too Far',
+            romaji: 'Tensei Kizoku no Isekai Boukenroku: Jichou wo Shiranai Kamigami no Shito',
+            native: '転生貴族の異世界冒険録',
+          },
+          synonyms: ['Chronicles of an Aristocrat Reborn in Another World'],
+        }],
+      },
+    },
+  }
+  const response = createResponse()
+
+  await handler({ method: 'GET', query: { title: "Aristocrat's Otherworldly Adventure" } }, response)
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.body.anilistId, 153332)
+})
+
 test('retries AniList rate limits before caching the requested title', async () => {
   rateLimitResponses = 2
   const response = createResponse()

@@ -186,18 +186,24 @@ export default async function handler(req, res) {
     const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
     const items = json?.data?.Page?.media || []
     const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const officialVariants = (candidate) =>
-      [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
-        .filter(Boolean)
-        .map(normalize)
-    const synonymVariants = (candidate) =>
-      (candidate.synonyms || []).filter(Boolean).map(normalize)
+    const stripLeadingArticle = (value) => value.replace(/^(?:the|an?)\s+/i, '')
+    const normalizeWithoutArticle = (value) => normalize(stripLeadingArticle(value))
+    const normalizedBaseTitle = normalizeWithoutArticle(title)
+    const officialTitles = (candidate) =>
+      [candidate.title?.english, candidate.title?.romaji, candidate.title?.native].filter(Boolean)
+    const synonymTitles = (candidate) => (candidate.synonyms || []).filter(Boolean)
+    const matchesExact = (titles, target, norm) => titles.some((v) => norm(v) === target)
+    const matchesPrefix = (titles, target, norm) => titles.some((v) => norm(v).startsWith(target))
     const pickBestMatch = (candidates) => {
       const tiers = [
-        candidates.filter((candidate) => officialVariants(candidate).some((v) => v === normalizedTitle)),
-        candidates.filter((candidate) => officialVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
-        candidates.filter((candidate) => synonymVariants(candidate).some((v) => v === normalizedTitle)),
-        candidates.filter((candidate) => synonymVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+        candidates.filter((c) => matchesExact(officialTitles(c), normalizedTitle, normalize)),
+        candidates.filter((c) => matchesExact(officialTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+        candidates.filter((c) => matchesPrefix(officialTitles(c), normalizedTitle, normalize)),
+        candidates.filter((c) => matchesPrefix(officialTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+        candidates.filter((c) => matchesExact(synonymTitles(c), normalizedTitle, normalize)),
+        candidates.filter((c) => matchesExact(synonymTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+        candidates.filter((c) => matchesPrefix(synonymTitles(c), normalizedTitle, normalize)),
+        candidates.filter((c) => matchesPrefix(synonymTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
       ]
       const matches = tiers.find((tier) => tier.length > 0) || []
       return matches.find((candidate) => candidate.format === 'TV') || matches[0] || null

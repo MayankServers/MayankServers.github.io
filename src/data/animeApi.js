@@ -1,6 +1,6 @@
 // Poster + synopsis lookups from AniList's public GraphQL API.
 
-const CACHE_KEY = 'anime-meta-anilist-v2'
+const CACHE_KEY = 'anime-meta-anilist-v3'
 const TTL = 30 * 24 * 60 * 60 * 1000 // 30 days
 const MISS_TTL = 24 * 60 * 60 * 1000 // 1 day
 const API_URL = 'https://graphql.anilist.co'
@@ -123,17 +123,23 @@ async function lookupAniList(title) {
   const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
   const items = json?.data?.Page?.media || []
   const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const officialVariants = (candidate) =>
-    [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
-      .filter(Boolean)
-      .map(normalize)
-  const synonymVariants = (candidate) =>
-    (candidate.synonyms || []).filter(Boolean).map(normalize)
+  const stripLeadingArticle = (value) => value.replace(/^(?:the|an?)\s+/i, '')
+  const normalizeWithoutArticle = (value) => normalize(stripLeadingArticle(value))
+  const normalizedBaseTitle = normalizeWithoutArticle(title)
+  const officialTitles = (candidate) =>
+    [candidate.title?.english, candidate.title?.romaji, candidate.title?.native].filter(Boolean)
+  const synonymTitles = (candidate) => (candidate.synonyms || []).filter(Boolean)
+  const matchesExact = (titles, target, norm) => titles.some((v) => norm(v) === target)
+  const matchesPrefix = (titles, target, norm) => titles.some((v) => norm(v).startsWith(target))
   const tiers = [
-    items.filter((candidate) => officialVariants(candidate).some((v) => v === normalizedTitle)),
-    items.filter((candidate) => officialVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
-    items.filter((candidate) => synonymVariants(candidate).some((v) => v === normalizedTitle)),
-    items.filter((candidate) => synonymVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+    items.filter((c) => matchesExact(officialTitles(c), normalizedTitle, normalize)),
+    items.filter((c) => matchesExact(officialTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+    items.filter((c) => matchesPrefix(officialTitles(c), normalizedTitle, normalize)),
+    items.filter((c) => matchesPrefix(officialTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+    items.filter((c) => matchesExact(synonymTitles(c), normalizedTitle, normalize)),
+    items.filter((c) => matchesExact(synonymTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
+    items.filter((c) => matchesPrefix(synonymTitles(c), normalizedTitle, normalize)),
+    items.filter((c) => matchesPrefix(synonymTitles(c), normalizedBaseTitle, normalizeWithoutArticle)),
   ]
   const matches = tiers.find((tier) => tier.length > 0) || []
   const item = matches.find((candidate) => candidate.format === 'TV') || matches[0] || null
