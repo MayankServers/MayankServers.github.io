@@ -8,19 +8,33 @@ const KV_REST_API_URL = process.env.KV_REST_API_URL
 const KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN
 const KV_KEY_PREFIX = 'anime-meta:v1:'
 const TITLES = new Set(anime.map((item) => item.title))
-const QUERY = `
-  query ($search: String, $id: Int) {
+const MEDIA_FIELDS = `
+  id
+  format
+  title { english romaji native }
+  synonyms
+  coverImage { extraLarge large medium }
+  averageScore
+  seasonYear
+  description(asHtml: false)
+  episodes
+  studios(isMain: true) { nodes { name } }
+  siteUrl
+`
+const SEARCH_QUERY = `
+  query ($search: String) {
     Page(page: 1, perPage: 5) {
-      media(search: $search, id: $id, type: ANIME) {
-        id
-        title { english romaji native }
-        coverImage { extraLarge large medium }
-        averageScore
-        seasonYear
-        description(asHtml: false)
-        episodes
-        studios(isMain: true) { nodes { name } }
-        siteUrl
+      media(search: $search, type: ANIME) {
+        ${MEDIA_FIELDS}
+      }
+    }
+  }
+`
+const ID_QUERY = `
+  query ($id: Int) {
+    Page(page: 1, perPage: 1) {
+      media(id: $id, type: ANIME) {
+        ${MEDIA_FIELDS}
       }
     }
   }
@@ -126,6 +140,7 @@ async function writeCachedMetadata(title, value) {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Expose-Headers', 'Retry-After')
 
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
@@ -149,12 +164,11 @@ export default async function handler(req, res) {
       return res.status(200).json(cachedMetadata)
     }
 
-    const response = await fetchAniList({
-      query: QUERY,
-      variables: animeEntry.anilistId
-        ? { id: animeEntry.anilistId, search: null }
-        : { id: null, search: title },
-    })
+    const response = await fetchAniList(
+      animeEntry.anilistId
+        ? { query: ID_QUERY, variables: { id: animeEntry.anilistId } }
+        : { query: SEARCH_QUERY, variables: { search: title } }
+    )
 
     if (!response.ok) {
       res.setHeader('Cache-Control', 'no-store')
@@ -165,20 +179,32 @@ export default async function handler(req, res) {
     }
 
     const json = await response.json()
+    if (Array.isArray(json?.errors) && json.errors.length > 0 && !Array.isArray(json?.data?.Page?.media)) {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(502).json({ error: 'AniList unavailable' })
+    }
     const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
     const items = json?.data?.Page?.media || []
-    const normalizedVariants = (item) =>
-      [item.title?.english, item.title?.romaji, item.title?.native]
+    const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+    const officialVariants = (candidate) =>
+      [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
         .filter(Boolean)
-        .map((candidate) => candidate.toLowerCase().replace(/[^a-z0-9]/g, ''))
-    const exactMatch = items.find((item) =>
-      normalizedVariants(item).some((candidate) => candidate === normalizedTitle)
-    )
+        .map(normalize)
+    const synonymVariants = (candidate) =>
+      (candidate.synonyms || []).filter(Boolean).map(normalize)
+    const pickBestMatch = (candidates) => {
+      const tiers = [
+        candidates.filter((candidate) => officialVariants(candidate).some((v) => v === normalizedTitle)),
+        candidates.filter((candidate) => officialVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+        candidates.filter((candidate) => synonymVariants(candidate).some((v) => v === normalizedTitle)),
+        candidates.filter((candidate) => synonymVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+      ]
+      const matches = tiers.find((tier) => tier.length > 0) || []
+      return matches.find((candidate) => candidate.format === 'TV') || matches[0] || null
+    }
     const item = animeEntry.anilistId
       ? items.find((candidate) => candidate.id === animeEntry.anilistId)
-      : exactMatch || items.find((candidate) =>
-          normalizedVariants(candidate).some((variant) => variant.startsWith(normalizedTitle))
-        )
+      : pickBestMatch(items)
 
     if (!item) {
       res.setHeader('Cache-Control', 'no-store')

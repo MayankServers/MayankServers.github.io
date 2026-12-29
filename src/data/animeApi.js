@@ -10,7 +10,9 @@ const QUERY = `
     Page(page: 1, perPage: 5) {
       media(search: $search, type: ANIME) {
         id
+        format
         title { english romaji native }
+        synonyms
         coverImage { extraLarge large medium }
         averageScore
         seasonYear
@@ -120,16 +122,21 @@ async function lookupAniList(title) {
   const json = await pacedFetch({ query: QUERY, variables: { search: title } })
   const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '')
   const items = json?.data?.Page?.media || []
-  const titleVariants = (candidate) =>
+  const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const officialVariants = (candidate) =>
     [candidate.title?.english, candidate.title?.romaji, candidate.title?.native]
       .filter(Boolean)
-      .map((candidateTitle) => candidateTitle.toLowerCase().replace(/[^a-z0-9]/g, ''))
-  const exactMatch = items.find((candidate) =>
-    titleVariants(candidate).some((candidateTitle) => candidateTitle === normalizedTitle)
-  )
-  const item = exactMatch || items.find((candidate) =>
-    titleVariants(candidate).some((candidateTitle) => candidateTitle.startsWith(normalizedTitle))
-  )
+      .map(normalize)
+  const synonymVariants = (candidate) =>
+    (candidate.synonyms || []).filter(Boolean).map(normalize)
+  const tiers = [
+    items.filter((candidate) => officialVariants(candidate).some((v) => v === normalizedTitle)),
+    items.filter((candidate) => officialVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+    items.filter((candidate) => synonymVariants(candidate).some((v) => v === normalizedTitle)),
+    items.filter((candidate) => synonymVariants(candidate).some((v) => v.startsWith(normalizedTitle))),
+  ]
+  const matches = tiers.find((tier) => tier.length > 0) || []
+  const item = matches.find((candidate) => candidate.format === 'TV') || matches[0] || null
   return item ? toMetadata(item) : null
 }
 
