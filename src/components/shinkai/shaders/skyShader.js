@@ -47,79 +47,87 @@ export const skyFragmentShader = /* glsl */ `
     vec3 dir = normalize(vWorldDir);
     float h = clamp(dir.y, 0.0, 1.0);
 
-    vec3 zenithDusk = vec3(0.05, 0.09, 0.20);
-    vec3 midDusk = vec3(0.16, 0.22, 0.39);
-    vec3 horizonDusk = vec3(0.95, 0.50, 0.36);
-    vec3 horizonGold = vec3(1.0, 0.82, 0.52);
+    // Deep midnight-slate cinematic sky blending smoothly into #071018 fog at the horizon
+    vec3 fogBase = vec3(0.005, 0.011, 0.018);
+    vec3 zenithDusk = vec3(0.009, 0.020, 0.052);
+    vec3 midDusk = vec3(0.026, 0.048, 0.098);
+    vec3 horizonDusk = vec3(0.24, 0.088, 0.056);
+    vec3 horizonGold = vec3(0.46, 0.24, 0.11);
 
-    vec3 zenithStorm = vec3(0.03, 0.05, 0.10);
-    vec3 midStorm = vec3(0.10, 0.14, 0.22);
-    vec3 horizonStorm = vec3(0.30, 0.24, 0.32);
+    vec3 zenithStorm = vec3(0.005, 0.010, 0.022);
+    vec3 midStorm = vec3(0.014, 0.024, 0.042);
+    vec3 horizonStorm = vec3(0.032, 0.042, 0.058);
 
-    vec3 zenith = mix(zenithDusk, zenithStorm, uStorm * 0.85 + uDrizzle * 0.3);
-    vec3 mid = mix(midDusk, midStorm, uStorm * 0.85 + uDrizzle * 0.32);
-    vec3 horizon = mix(horizonDusk, horizonStorm, uStorm * 0.82 + uDrizzle * 0.4);
+    vec3 zenith = mix(zenithDusk, zenithStorm, uStorm * 0.88 + uDrizzle * 0.35);
+    vec3 mid = mix(midDusk, midStorm, uStorm * 0.88 + uDrizzle * 0.38);
+    vec3 horizon = mix(horizonDusk, horizonStorm, uStorm * 0.85 + uDrizzle * 0.45);
 
-    vec3 col = mix(horizon, mid, smoothstep(0.0, 0.26, h));
-    col = mix(col, zenith, smoothstep(0.18, 0.80, h));
+    vec3 col = mix(horizon, mid, smoothstep(0.0, 0.24, h));
+    col = mix(col, zenith, smoothstep(0.18, 0.78, h));
 
+    // Ground-hugging teal-charcoal exponential haze transition
+    float hazeBand = smoothstep(0.085, -0.02, dir.y);
+    col = mix(col, fogBase, hazeBand * 0.82);
+
+    // Restrained Shinkai dusk afterglow kept under bloom threshold so sky stays crisp
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-    float sunGlow = pow(sunDot, 6.0) * (1.0 - uStorm * 0.72) * (1.0 - uDrizzle * 0.35);
-    float sunCore = smoothstep(0.996, 0.999, sunDot) * (1.0 - uStorm * 0.95) * (1.0 - uDrizzle * 0.6);
-    col += mix(horizonDusk, horizonGold, 0.62) * sunGlow * 0.68;
-    col += vec3(1.0, 0.90, 0.70) * sunCore * 1.15;
+    float sunGlow = pow(sunDot, 5.5) * (1.0 - uStorm * 0.8) * (1.0 - uDrizzle * 0.42);
+    float sunCore = smoothstep(0.9965, 0.9992, sunDot) * (1.0 - uStorm * 0.95) * (1.0 - uDrizzle * 0.65);
+    col += mix(horizonDusk, horizonGold, 0.62) * sunGlow * 0.72;
+    col += vec3(0.85, 0.62, 0.38) * sunCore * 0.65;
 
     // Subtle crepuscular dusk rays
     float rayAngle = atan(dir.x - uSunDir.x, dir.y - uSunDir.y + 0.25);
-    float rays = pow(0.5 + 0.5 * sin(rayAngle * 14.0 + uTime * 0.04), 3.0) * pow(sunDot, 3.0);
-    col += vec3(1.0, 0.76, 0.54) * rays * 0.14 * (1.0 - uStorm * 0.9) * (1.0 - uDrizzle * 0.5);
+    float rays = pow(0.5 + 0.5 * sin(rayAngle * 14.0 + uTime * 0.035), 3.0) * pow(sunDot, 3.2);
+    col += vec3(0.58, 0.32, 0.18) * rays * 0.10 * (1.0 - uStorm * 0.9) * (1.0 - uDrizzle * 0.5);
 
-    // Delicate glowing crescent moon in upper-right twilight
-    vec3 moonDir = normalize(vec3(0.46, 0.46, -0.76));
+    // Cool moonlight disc & halo motivating our PCFSoftShadowMap key light
+    vec3 moonDir = normalize(vec3(0.46, 0.38, -0.76));
     float moonDot = dot(dir, moonDir);
-    float moonDisc = smoothstep(0.9986, 0.9991, moonDot);
-    float moonCut = smoothstep(0.9987, 0.9992, dot(dir, normalize(moonDir + vec3(-0.024, 0.012, 0.0))));
-    float moonHalo = pow(max(moonDot, 0.0), 42.0) * 0.28;
-    float moonVis = (1.0 - uStorm * 0.92) * (1.0 - uDrizzle * 0.5);
-    col += (vec3(1.0, 0.95, 0.86) * max(moonDisc - moonCut, 0.0) * 1.4 + vec3(0.75, 0.88, 1.0) * moonHalo) * moonVis;
+    float moonDisc = smoothstep(0.9987, 0.9992, moonDot);
+    float moonCut = smoothstep(0.9988, 0.9993, dot(dir, normalize(moonDir + vec3(-0.018, 0.009, 0.0))));
+    float moonHalo = pow(max(moonDot, 0.0), 34.0) * 0.18;
+    float moonVis = (1.0 - uStorm * 0.88) * (1.0 - uDrizzle * 0.45);
+    col += (vec3(1.15, 1.32, 1.55) * max(moonDisc - moonCut, 0.0) + vec3(0.28, 0.44, 0.68) * moonHalo) * moonVis;
 
-    float below = smoothstep(0.02, -0.25, dir.y);
-    col = mix(col, vec3(0.06, 0.09, 0.17), below);
+    float below = smoothstep(0.01, -0.22, dir.y);
+    col = mix(col, fogBase, below);
 
-    // Fast 3-octave Shinkai cumulus clouds with warm coral rim lighting
+    // Moody 3-octave rain clouds catching cool moonlight & warm coral horizon rim
     if (dir.y > 0.01) {
-      vec2 cloudUv = dir.xz / (dir.y + 0.15) * 0.58;
-      float speed = 0.014 + uStorm * 0.028 + uDrizzle * 0.01;
-      float c1 = fbm(cloudUv + vec2(uTime * speed, uTime * 0.005));
-      float c2 = noise(cloudUv * 2.35 - vec2(uTime * speed * 0.65, -uTime * 0.004));
-      float cloudDensity = smoothstep(0.36 - uStorm * 0.16 - uDrizzle * 0.08, 0.72, c1 * 0.72 + c2 * 0.28);
-      float heightFade = smoothstep(0.02, 0.14, dir.y) * smoothstep(0.98, 0.28, dir.y);
+      vec2 cloudUv = dir.xz / (dir.y + 0.15) * 0.62;
+      float speed = 0.013 + uStorm * 0.026 + uDrizzle * 0.01;
+      float c1 = fbm(cloudUv + vec2(uTime * speed, uTime * 0.004));
+      float c2 = noise(cloudUv * 2.4 - vec2(uTime * speed * 0.65, -uTime * 0.004));
+      float cloudDensity = smoothstep(0.36 - uStorm * 0.18 - uDrizzle * 0.08, 0.72, c1 * 0.72 + c2 * 0.28);
+      float heightFade = smoothstep(0.03, 0.15, dir.y) * smoothstep(0.96, 0.26, dir.y);
       cloudDensity *= heightFade;
 
-      vec3 cloudBase = mix(vec3(0.18, 0.24, 0.40), vec3(0.07, 0.10, 0.16), uStorm);
-      vec3 cloudRim = mix(vec3(1.0, 0.66, 0.44), vec3(0.55, 0.45, 0.56), uStorm);
-      float rimFactor = pow(sunDot, 1.7) * (1.0 - c2 * 0.42) + smoothstep(0.45, 0.06, h) * 0.75;
-      vec3 cloudColor = mix(cloudBase, cloudRim, clamp(rimFactor, 0.0, 1.0) * (1.0 - uStorm * 0.55));
-      cloudColor += vec3(0.75, 0.87, 1.0) * uLightning * (0.4 + 0.6 * c2);
-      col = mix(col, cloudColor, cloudDensity * (0.82 + uStorm * 0.16));
+      vec3 cloudBase = mix(vec3(0.024, 0.038, 0.068), vec3(0.010, 0.016, 0.028), uStorm);
+      vec3 cloudRim = mix(vec3(0.46, 0.22, 0.13), vec3(0.11, 0.15, 0.22), uStorm);
+      vec3 moonRim = vec3(0.18, 0.28, 0.46) * pow(max(moonDot, 0.0), 3.0) * moonVis;
+      float rimFactor = pow(sunDot, 1.8) * (1.0 - c2 * 0.42) + smoothstep(0.38, 0.05, h) * 0.65;
+      vec3 cloudColor = mix(cloudBase, cloudRim, clamp(rimFactor, 0.0, 1.0) * (1.0 - uStorm * 0.65)) + moonRim;
+      cloudColor += vec3(0.45, 0.62, 0.90) * uLightning * (0.4 + 0.6 * c2);
+      col = mix(col, cloudColor, cloudDensity * (0.85 + uStorm * 0.12));
     }
 
-    // Twinkling twilight stars high in the zenith
-    float starVis = smoothstep(0.24, 0.68, h) * (1.0 - uStorm * 0.92) * (1.0 - uDrizzle * 0.5);
+    // Fine zenith stars
+    float starVis = smoothstep(0.24, 0.72, h) * (1.0 - uStorm * 0.92) * (1.0 - uDrizzle * 0.55);
     if (starVis > 0.01) {
-      vec2 starGrid = floor((dir.xz / max(dir.y, 0.12)) * 96.0);
+      vec2 starGrid = floor((dir.xz / max(dir.y, 0.12)) * 102.0);
       float rnd = hash(starGrid);
-      if (rnd > 0.985) {
-        vec2 local = fract((dir.xz / max(dir.y, 0.12)) * 96.0) - 0.5;
+      if (rnd > 0.986) {
+        vec2 local = fract((dir.xz / max(dir.y, 0.12)) * 102.0) - 0.5;
         float dist = length(local);
         float twinkle = 0.55 + 0.45 * sin(uTime * 2.2 + rnd * 90.0);
-        float star = smoothstep(0.24, 0.02, dist) * twinkle;
-        vec3 starCol = mix(vec3(0.74, 0.90, 1.0), vec3(1.0, 0.86, 0.68), fract(rnd * 37.0));
-        col += starCol * star * starVis;
+        float star = smoothstep(0.22, 0.02, dist) * twinkle;
+        vec3 starCol = mix(vec3(0.45, 0.68, 0.95), vec3(0.95, 0.76, 0.52), fract(rnd * 37.0));
+        col += starCol * star * starVis * 0.75;
       }
     }
 
-    // Animated sweeping Shinkai shooting star / comet arc
+    // Sweeping Shinkai shooting star arc (subtle HDR bloom tip)
     float cometCycle = fract(uTime * 0.075);
     if (cometCycle < 0.24 && uStorm < 0.5) {
       float p = cometCycle / 0.24;
@@ -130,12 +138,12 @@ export const skyFragmentShader = /* glsl */ `
       float proj = dot(rel, trailDir);
       float perp = length(rel - trailDir * proj);
       float tailMask = smoothstep(-0.26, 0.0, proj) * step(proj, 0.008);
-      float width = mix(0.001, 0.009, smoothstep(-0.26, 0.0, proj));
+      float width = mix(0.001, 0.008, smoothstep(-0.26, 0.0, proj));
       float glow = smoothstep(width, 0.0, perp) * tailMask * sin(p * 3.14159) * (1.0 - uStorm);
-      col += mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.88, 0.72), smoothstep(-0.22, 0.0, proj)) * glow * 2.4;
+      col += mix(vec3(0.32, 0.72, 1.0), vec3(1.25, 1.02, 0.78), smoothstep(-0.20, 0.0, proj)) * glow * 1.3;
     }
 
-    col += vec3(0.62, 0.79, 1.0) * uLightning * 0.32;
+    col += vec3(0.35, 0.52, 0.85) * uLightning * 0.35;
 
     gl_FragColor = vec4(col, 1.0);
   }

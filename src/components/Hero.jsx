@@ -19,7 +19,7 @@ export default function Hero({ weather, onOpenTerminal, onCycleWeather }) {
         <motion.div variants={container} initial="hidden" animate="show" className="pointer-events-auto max-w-2xl">
           <motion.p
             variants={item}
-            className="font-mono text-xs tracking-[0.26em] text-[#ffd180] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
+            className="inline-flex items-center gap-2 rounded-full border border-[#ffd180]/20 bg-[#071018]/65 px-3 py-1 font-mono text-[11px] tracking-[0.22em] text-[#ffd180] uppercase backdrop-blur-sm drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
           >
             {profile.role} · New Delhi, IN
           </motion.p>

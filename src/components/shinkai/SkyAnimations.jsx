@@ -38,15 +38,14 @@ export default function SkyAnimations({ weather }) {
   useFrame((state) => {
     const t = state.clock.elapsedTime
 
-    // Sweeping soft skyline searchlights behind the dusk clouds
+    // Sweeping soft skyline searchlights blended gently into #071018 atmospheric fog
     if (beamARef.current) {
       beamARef.current.rotation.z = Math.sin(t * 0.24) * 0.48 - 0.18
-      beamARef.current.visible = weather !== 'dusk' || true
-      beamARef.current.children[0].material.opacity = weather === 'storm' ? 0.085 : 0.048
+      beamARef.current.children[0].material.opacity = weather === 'storm' ? 0.055 : 0.025
     }
     if (beamBRef.current) {
       beamBRef.current.rotation.z = Math.sin(t * 0.19 + 2.2) * 0.42 + 0.22
-      beamBRef.current.children[0].material.opacity = weather === 'storm' ? 0.075 : 0.04
+      beamBRef.current.children[0].material.opacity = weather === 'storm' ? 0.05 : 0.022
     }
 
     // Flapping distant birds gliding left-to-right across the sunset valley
@@ -70,7 +69,7 @@ export default function SkyAnimations({ weather }) {
     if (strobesRef.current) {
       strobesRef.current.children.forEach((mesh, i) => {
         const blink = Math.pow(Math.max(0, Math.sin(t * 2.1 + i * 1.7)), 6)
-        mesh.material.opacity = 0.15 + blink * 0.85
+        mesh.material.opacity = 0.2 + blink * 0.8
         mesh.scale.setScalar(0.85 + blink * 0.55)
       })
     }
@@ -96,7 +95,7 @@ export default function SkyAnimations({ weather }) {
           <meshBasicMaterial
             color="#ffd180"
             transparent
-            opacity={0.048}
+            opacity={0.025}
             depthWrite={false}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
@@ -109,7 +108,7 @@ export default function SkyAnimations({ weather }) {
           <meshBasicMaterial
             color="#67d5ff"
             transparent
-            opacity={0.04}
+            opacity={0.022}
             depthWrite={false}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
@@ -123,23 +122,23 @@ export default function SkyAnimations({ weather }) {
           <group key={i} scale={0.78}>
             <mesh position={[-0.18, 0, 0]}>
               <boxGeometry args={[0.38, 0.032, 0.06]} />
-              <meshBasicMaterial color="#121a2d" />
+              <meshBasicMaterial color="#0b111b" />
             </mesh>
             <mesh position={[0.18, 0, 0]}>
               <boxGeometry args={[0.38, 0.032, 0.06]} />
-              <meshBasicMaterial color="#121a2d" />
+              <meshBasicMaterial color="#0b111b" />
             </mesh>
           </group>
         ))}
       </group>
 
-      {/* Blinking aircraft warning strobes */}
+      {/* Blinking aircraft warning strobes (HDR linear values for crisp selective bloom) */}
       <group ref={strobesRef}>
         {strobePositions.map((pos, i) => (
           <mesh key={i} position={pos}>
             <sphereGeometry args={[0.18, 8, 8]} />
             <meshBasicMaterial
-              color={i % 2 === 0 ? '#ff6248' : '#ffd180'}
+              color={i % 2 === 0 ? [2.2, 0.35, 0.2] : [2.1, 1.35, 0.45]}
               transparent
               opacity={0.6}
               depthWrite={false}
@@ -155,7 +154,7 @@ export default function SkyAnimations({ weather }) {
           <mesh key={i} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.56, 0.028, 6, 22]} />
             <meshBasicMaterial
-              color={i === 1 ? '#67d5ff' : '#ff8a66'}
+              color={i === 1 ? [0.45, 1.45, 2.0] : [2.0, 0.65, 0.35]}
               transparent
               opacity={0.5}
               depthWrite={false}

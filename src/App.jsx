@@ -15,20 +15,31 @@ import LensRaindrops from './components/LensRaindrops.jsx'
 import RooftopTerminal from './components/RooftopTerminal.jsx'
 import VendingMachine from './components/VendingMachine.jsx'
 import useSmoothScroll from './hooks/useSmoothScroll.js'
-import { usePrefersReducedMotion } from './hooks/useEnvironment.js'
+import { usePrefersReducedMotion, useQualityTier } from './hooks/useEnvironment.js'
 import { useSmoothPointerRef } from './hooks/useSmoothPointer.js'
 import { ambientAudio } from './utils/ambientAudio.js'
 
 const ShinkaiScene = lazy(() => import('./components/shinkai/ShinkaiScene.jsx'))
 const WEATHER_ORDER = ['dusk', 'drizzle', 'storm']
+const QUALITY_KEY = 'rooftop-quality-mode'
+
+function readInitialQuality(tier) {
+  try {
+    const saved = localStorage.getItem(QUALITY_KEY)
+    if (saved === 'high' || saved === 'medium') return saved
+  } catch {
+    // ignore storage restrictions
+  }
+  return tier === 'high' ? 'high' : 'medium'
+}
 
 function ShinkaiFallback({ weather = 'dusk' }) {
   const grad =
     weather === 'storm'
-      ? 'linear-gradient(180deg, #0a101b 0%, #151f33 45%, #2e2a3b 78%, #101724 100%)'
+      ? 'linear-gradient(180deg, #050b12 0%, #0d1624 45%, #192232 78%, #071018 100%)'
       : weather === 'drizzle'
-        ? 'linear-gradient(180deg, #101a2e 0%, #202d48 48%, #5e4c63 76%, #162033 100%)'
-        : 'linear-gradient(180deg, #101a2e 0%, #233152 46%, #8e5259 68%, #e88462 79%, #182339 100%)'
+        ? 'linear-gradient(180deg, #071018 0%, #121f36 48%, #34344c 76%, #0b1420 100%)'
+        : 'linear-gradient(180deg, #071018 0%, #14223d 46%, #593944 68%, #b8664e 79%, #0c1421 100%)'
   return (
     <div
       className="fixed inset-0 z-0 transition-all duration-1000"
@@ -40,11 +51,34 @@ function ShinkaiFallback({ weather = 'dusk' }) {
 
 export default function App() {
   const reduced = usePrefersReducedMotion()
+  const hwTier = useQualityTier()
   const pointerRef = useSmoothPointerRef(!reduced)
   const [weather, setWeather] = useState('dusk')
+  const [quality, setQuality] = useState(() => readInitialQuality(hwTier))
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
   useSmoothScroll()
+
+  const handleSetQuality = useCallback((next) => {
+    setQuality(next)
+    try {
+      localStorage.setItem(QUALITY_KEY, next)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const toggleQuality = useCallback(() => {
+    setQuality((prev) => {
+      const next = prev === 'high' ? 'medium' : 'high'
+      try {
+        localStorage.setItem(QUALITY_KEY, next)
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }, [])
 
   const cycleWeather = useCallback(() => {
     let next = 'dusk'
@@ -86,7 +120,7 @@ export default function App() {
   return (
     <div className="relative isolate min-h-screen text-[#f4f7fb]">
       <Suspense fallback={<ShinkaiFallback weather={weather} />}>
-        <ShinkaiScene pointerRef={pointerRef} weather={weather} />
+        <ShinkaiScene pointerRef={pointerRef} weather={weather} quality={quality} />
       </Suspense>
 
       <LensRaindrops weather={weather} />
@@ -96,6 +130,8 @@ export default function App() {
       <Navbar
         weather={weather}
         onCycleWeather={cycleWeather}
+        quality={quality}
+        onToggleQuality={toggleQuality}
         onOpenTerminal={() => setTerminalOpen(true)}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
@@ -131,6 +167,8 @@ export default function App() {
         onClose={() => setTerminalOpen(false)}
         weather={weather}
         onSetWeather={setWeather}
+        quality={quality}
+        onSetQuality={handleSetQuality}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
       />

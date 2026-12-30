@@ -12,7 +12,16 @@ function jumpTo(sectionId) {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-export default function RooftopTerminal({ open, onClose, weather, onSetWeather, soundOn, onToggleSound }) {
+export default function RooftopTerminal({
+  open,
+  onClose,
+  weather,
+  onSetWeather,
+  quality = 'high',
+  onSetQuality,
+  soundOn,
+  onToggleSound,
+}) {
   const [history, setHistory] = useState([
     { type: 'sys', text: 'SHINKAI ROOFTOP TERMINAL // v3.0 — DEL (IST)' },
     { type: 'sys', text: 'Type "help" for available commands. Press Esc to close.' },
@@ -61,6 +70,7 @@ export default function RooftopTerminal({ open, onClose, weather, onSetWeather, 
         { type: 'out', text: `  anime <query>       — Search ${anime.length} watched anime titles` },
         { type: 'out', text: '  random              — Pick a random anime recommendation' },
         { type: 'out', text: '  weather <mode>      — dusk | drizzle | storm' },
+        { type: 'out', text: '  quality <mode>      — high | medium (3D renderer tier)' },
         { type: 'out', text: '  sound on | off      — Toggle ambient rain audio' },
         { type: 'out', text: '  goto <section>      — Jump to any section (home..contact)' },
         { type: 'out', text: '  clear | exit        — Clear buffer or close terminal' }
@@ -101,6 +111,14 @@ export default function RooftopTerminal({ open, onClose, weather, onSetWeather, 
         push({ type: 'accent', text: `Rooftop atmosphere shifted to: ${mode.toUpperCase()}` })
       } else {
         push({ type: 'warn', text: `Current: ${weather}. Choose: dusk | drizzle | storm` })
+      }
+    } else if (lower === 'quality') {
+      const mode = arg.toLowerCase()
+      if (mode === 'high' || mode === 'medium') {
+        onSetQuality?.(mode)
+        push({ type: 'accent', text: `3D graphics quality set to: ${mode.toUpperCase()}` })
+      } else {
+        push({ type: 'warn', text: `Current: ${quality}. Choose: high | medium` })
       }
     } else if (lower === 'sound') {
       const mode = arg.toLowerCase()

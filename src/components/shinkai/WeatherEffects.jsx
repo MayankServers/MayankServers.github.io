@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -18,37 +18,44 @@ function createSoftGlowTexture(inner = 'rgba(255,255,255,0.45)', outer = 'rgba(2
   return tex
 }
 
-export default function WeatherEffects({ tier, weather, scrollVelRef }) {
-  const rainCount = tier === 'high' ? 680 : tier === 'mid' ? 320 : 0
+export default function WeatherEffects({ quality = 'high', weather, scrollVelRef }) {
+  const rainCount = quality === 'high' ? 880 : 360
   const rainRef = useRef()
   const steamGroupRef = useRef()
   const motesRef = useRef()
   const dummy = useMemo(() => new THREE.Object3D(), [])
 
   const steamTex = useMemo(
-    () => createSoftGlowTexture('rgba(218, 228, 245, 0.24)', 'rgba(218, 228, 245, 0)'),
+    () => createSoftGlowTexture('rgba(195, 212, 236, 0.22)', 'rgba(195, 212, 236, 0)'),
     []
   )
   const moteTex = useMemo(
-    () => createSoftGlowTexture('rgba(255, 209, 128, 0.65)', 'rgba(255, 122, 89, 0)'),
+    () => createSoftGlowTexture('rgba(255, 209, 128, 0.62)', 'rgba(255, 122, 89, 0)'),
     []
   )
+
+  useEffect(() => {
+    return () => {
+      steamTex.dispose()
+      moteTex.dispose()
+    }
+  }, [steamTex, moteTex])
 
   const rainDrops = useMemo(
     () =>
       Array.from({ length: rainCount }, () => ({
-        x: (Math.random() - 0.5) * 28,
+        x: (Math.random() - 0.5) * 30,
         y: Math.random() * 18,
-        z: 4 - Math.random() * 24,
-        speed: 12 + Math.random() * 10,
-        len: 0.38 + Math.random() * 0.45,
+        z: 5 - Math.random() * 26,
+        speed: 13 + Math.random() * 11,
+        len: 0.42 + Math.random() * 0.52,
       })),
     [rainCount]
   )
 
   const motes = useMemo(
     () =>
-      Array.from({ length: tier === 'high' ? 28 : 14 }, () => ({
+      Array.from({ length: quality === 'high' ? 30 : 14 }, () => ({
         x: (Math.random() - 0.5) * 32,
         y: 0.6 + Math.random() * 10,
         z: -4 - Math.random() * 20,
@@ -56,7 +63,7 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
         phase: Math.random() * Math.PI * 2,
         size: 0.18 + Math.random() * 0.28,
       })),
-    [tier]
+    [quality]
   )
 
   const steamPuffs = useMemo(
@@ -75,11 +82,11 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
     const t = state.clock.elapsedTime
     const scrollBoost = Math.min(Math.abs(scrollVelRef?.current || 0) * 0.06, 0.9)
 
-    // Rain streaks update
+    // Subtle rain streaks present in Dusk (0.24), heavier in Drizzle (0.62) & Storm (1.0)
     if (rainRef.current && rainCount > 0) {
-      const visibleFrac = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.55 : 0.0
-      const windTilt = weather === 'storm' ? -0.26 : weather === 'drizzle' ? -0.07 : 0.0
-      const speedMult = (weather === 'storm' ? 1.45 : 0.85) + scrollBoost * 0.45
+      const visibleFrac = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.62 : 0.24
+      const windTilt = weather === 'storm' ? -0.26 : weather === 'drizzle' ? -0.08 : -0.03
+      const speedMult = (weather === 'storm' ? 1.48 : weather === 'drizzle' ? 0.95 : 0.72) + scrollBoost * 0.45
 
       for (let i = 0; i < rainCount; i += 1) {
         const d = rainDrops[i]
@@ -90,11 +97,11 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
           d.x += windTilt * d.speed * speedMult * dt * 0.7
           if (d.y < -0.5) {
             d.y = 17.5
-            d.x = (Math.random() - 0.5) * 28
+            d.x = (Math.random() - 0.5) * 30
           }
           dummy.position.set(d.x, d.y, d.z)
           dummy.rotation.set(0, 0, -windTilt)
-          dummy.scale.set(0.018, d.len * (1 + scrollBoost * 0.9), 0.018)
+          dummy.scale.set(0.015, d.len * (1 + scrollBoost * 0.9), 0.015)
         }
         dummy.updateMatrix()
         rainRef.current.setMatrixAt(i, dummy.matrix)
@@ -102,7 +109,6 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
       rainRef.current.instanceMatrix.needsUpdate = true
     }
 
-    // Drifting vent steam sprites
     if (steamGroupRef.current) {
       steamGroupRef.current.children.forEach((sprite, idx) => {
         const p = steamPuffs[idx]
@@ -114,38 +120,35 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
         )
         const s = 1.2 + cycle * 2.8
         sprite.scale.set(s, s, 1)
-        sprite.material.opacity = Math.sin(cycle * Math.PI) * (weather === 'storm' ? 0.18 : 0.32)
+        sprite.material.opacity = Math.sin(cycle * Math.PI) * (weather === 'storm' ? 0.18 : 0.3)
       })
     }
 
-    // Warm Shinkai dusk motes drifting softly upward in Dusk/Drizzle
     if (motesRef.current) {
-      const show = weather === 'storm' ? 0.18 : weather === 'drizzle' ? 0.55 : 0.95
+      const show = weather === 'storm' ? 0.14 : weather === 'drizzle' ? 0.48 : 0.85
       motesRef.current.children.forEach((sp, i) => {
         const m = motes[i]
         m.y += m.speed * dt
         if (m.y > 11.5) m.y = 0.6
         sp.position.set(m.x + Math.sin(t * 0.6 + m.phase) * 0.4, m.y, m.z)
         sp.scale.setScalar(m.size)
-        sp.material.opacity = show * (0.45 + 0.55 * Math.sin(t * 1.6 + m.phase))
+        sp.material.opacity = show * (0.4 + 0.6 * Math.sin(t * 1.6 + m.phase))
       })
     }
   })
 
   return (
     <group>
-      {rainCount > 0 && (
-        <instancedMesh ref={rainRef} args={[null, null, rainCount]} frustumCulled={false}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial
-            color="#d8e7ff"
-            transparent
-            opacity={weather === 'storm' ? 0.34 : 0.22}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </instancedMesh>
-      )}
+      <instancedMesh ref={rainRef} args={[null, null, rainCount]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial
+          color="#a8caf2"
+          transparent
+          opacity={weather === 'storm' ? 0.36 : weather === 'drizzle' ? 0.24 : 0.15}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </instancedMesh>
 
       <group ref={steamGroupRef}>
         {steamPuffs.map((_, idx) => (
@@ -163,7 +166,7 @@ export default function WeatherEffects({ tier, weather, scrollVelRef }) {
               transparent
               depthWrite={false}
               blending={THREE.AdditiveBlending}
-              opacity={0.7}
+              opacity={0.62}
             />
           </sprite>
         ))}

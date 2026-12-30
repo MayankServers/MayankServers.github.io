@@ -29,7 +29,15 @@ function formatIstClock() {
   }
 }
 
-export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundOn, onToggleSound }) {
+export default function Navbar({
+  weather,
+  onCycleWeather,
+  quality = 'high',
+  onToggleQuality,
+  onOpenTerminal,
+  soundOn,
+  onToggleSound,
+}) {
   const [scrolled, setScrolled] = useState(false)
   const [scrollProg, setScrollProg] = useState(0)
   const [open, setOpen] = useState(false)
@@ -144,6 +152,25 @@ export default function Navbar({ weather, onCycleWeather, onOpenTerminal, soundO
         </ul>
 
         <div className="flex items-center gap-1.5">
+          {/* Lightweight 3D quality toggle (High / Medium) */}
+          <button
+            type="button"
+            onClick={() => {
+              ambientAudio.playUiClick(590)
+              onToggleQuality()
+            }}
+            className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all ${
+              quality === 'high'
+                ? 'border-[#ff7a59]/35 bg-[#ff7a59]/10 text-[#ffd180] hover:border-[#ff7a59]/65'
+                : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/75 hover:border-[#67d5ff]/45 hover:text-white'
+            }`}
+            title="Toggle 3D Graphics Quality (High: planar reflections + 2K shadows | Medium: fast wet shader + 1K shadows)"
+            aria-label={`Graphics quality: ${quality}. Click to switch.`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${quality === 'high' ? 'bg-[#ff7a59]' : 'bg-[#67d5ff]'}`} />
+            <span className="hidden sm:inline">{quality === 'high' ? 'HIGH' : 'MED'}</span>
+          </button>
+
           {/* Weather switcher */}
           <button
             type="button"
