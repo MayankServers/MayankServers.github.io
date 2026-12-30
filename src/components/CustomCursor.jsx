@@ -19,13 +19,13 @@ export default function CustomCursor() {
         dotRef.current.style.left = `${pos.x}px`
         dotRef.current.style.top = `${pos.y}px`
       }
-      const interactive = e.target.closest('a, button, input, textarea')
+      const interactive = e.target.closest('a, button')
       if (ringRef.current) {
-        ringRef.current.style.width = interactive ? '50px' : '34px'
-        ringRef.current.style.height = interactive ? '50px' : '34px'
+        ringRef.current.style.width = interactive ? '52px' : '36px'
+        ringRef.current.style.height = interactive ? '52px' : '36px'
         ringRef.current.style.borderColor = interactive
-          ? 'rgba(103,213,255,0.85)'
-          : 'rgba(255,122,89,0.55)'
+          ? 'rgba(36,168,255,0.8)'
+          : 'rgba(139,61,255,0.5)'
       }
     }
 
