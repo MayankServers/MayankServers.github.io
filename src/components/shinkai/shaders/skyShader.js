@@ -194,7 +194,7 @@ export const skyFragmentShader = /* glsl */ `
       float gapMask = (1.0 - dMid) * pow(sunDot, 2.8) * smoothstep(0.02, 0.16, dir.y) * smoothstep(0.58, 0.10, dir.y);
       float rayAng = atan(dir.x - sunDir.x, dir.y - sunDir.y + 0.30);
       float shafts = pow(0.5 + 0.5 * sin(rayAng * 15.0 + uTime * 0.024), 3.4) * gapMask;
-      col += mix(vec3(0.72, 0.24, 0.32), vec3(1.0, 0.54, 0.20), 0.68) * shafts * 0.16 * (1.0 - weatherDim * 0.85);
+      col += mix(vec3(0.72, 0.24, 0.32), vec3(1.0, 0.54, 0.20), 0.68) * shafts * 0.21 * (1.0 - weatherDim * 0.85);
 
       // Volumetric 3-stop cloud shading: deep navy-purple belly -> muted magenta mid -> burning orange rim
       vec3 cloudBelly = mix(vec3(0.024, 0.020, 0.062), vec3(0.010, 0.012, 0.026), uStorm);

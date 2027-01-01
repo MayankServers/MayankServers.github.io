@@ -125,22 +125,22 @@ export const skylineWindowFragmentShader = /* glsl */ `
     float isSide = 1.0 - step(0.68, abs(N.y));
     float isRoof = step(0.68, N.y);
 
-    // Motivated cool moonlight key + subtle warm sunset horizon rim
-    vec3 moonDir = normalize(vec3(0.48, 0.36, -0.45));
-    vec3 rimDir = normalize(vec3(-0.38, 0.14, -1.0));
+    // Motivated deep-blue moonlight key + warm sunset horizon rim (aligned exactly with ShinkaiScene)
+    vec3 moonDir = normalize(vec3(-0.68, 0.56, -0.42));
+    vec3 rimDir = normalize(vec3(0.32, 0.14, -1.0));
     float ndlMoon = max(dot(N, moonDir), 0.0);
     float ndlRim = max(dot(N, rimDir), 0.0) * (1.0 - uStorm * 0.72);
     float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
 
-    // Shared Blade Runner 2049 sky reflection (deep navy-purple zenith -> muted magenta mid -> warm orange horizon)
+    // Shared Blade Runner 2049 sky reflection (deep navy-blue zenith -> muted magenta mid -> warm orange horizon)
     vec3 reflDir = reflect(-V, N);
     float rH = clamp(reflDir.y * 0.85 + 0.28, 0.0, 1.0);
-    vec3 skyHorizon = mix(vec3(0.58, 0.22, 0.088), vec3(0.06, 0.07, 0.13), uStorm * 0.84 + uDrizzle * 0.34);
-    vec3 skyMidRefl = mix(vec3(0.22, 0.068, 0.165), vec3(0.028, 0.022, 0.056), uStorm * 0.82);
-    vec3 skyZenith = mix(vec3(0.036, 0.026, 0.115), vec3(0.010, 0.016, 0.038), uStorm * 0.82);
+    vec3 skyHorizon = mix(vec3(0.58, 0.24, 0.095), vec3(0.06, 0.075, 0.14), uStorm * 0.84 + uDrizzle * 0.34);
+    vec3 skyMidRefl = mix(vec3(0.18, 0.085, 0.195), vec3(0.028, 0.028, 0.068), uStorm * 0.82);
+    vec3 skyZenith = mix(vec3(0.032, 0.048, 0.145), vec3(0.010, 0.018, 0.046), uStorm * 0.82);
     vec3 envRefl = mix(skyHorizon, skyMidRefl, smoothstep(0.0, 0.34, rH));
     envRefl = mix(envRefl, skyZenith, smoothstep(0.32, 0.72, rH));
-    envRefl += vec3(0.52, 0.56, 1.0) * uLightning * 0.82;
+    envRefl += vec3(0.52, 0.62, 1.0) * uLightning * 0.82;
 
     // Subtle city-window specular twinkle reflected across glossy glass facades
     float twinkleSeed = hash21(floor(vec2(reflDir.x * 22.0, reflDir.y * 34.0)) + floor(vSeed * 29.0));
@@ -150,8 +150,8 @@ export const skylineWindowFragmentShader = /* glsl */ `
     // Normalized height [0..1] along the full tower for street bounce & podium transitions
     float normH = clamp(vLocalPos.y, 0.0, 1.0);
     // Warm orange/sodium street-level upward bounce along the lower third of buildings
-    float streetBounce = exp(-normH * 4.4) * (0.55 + 0.45 * max(-N.y * 0.4 + 0.6, 0.0));
-    vec3 streetGlowCol = mix(vec3(1.0, 0.48, 0.24), vec3(0.50, 0.58, 0.88), uStorm * 0.58);
+    float streetBounce = exp(-normH * 4.2) * (0.55 + 0.45 * max(-N.y * 0.4 + 0.6, 0.0));
+    vec3 streetGlowCol = mix(vec3(1.0, 0.48, 0.24), vec3(0.46, 0.60, 0.92), uStorm * 0.58);
 
     // Physical facade grid scale driven by each tower's actual world width & height
     float worldU = vUv.x * max(vTierHeight.x, vTierHeight.z);
@@ -164,17 +164,17 @@ export const skylineWindowFragmentShader = /* glsl */ `
     vec3 col = vec3(0.0);
 
     if (isRoof > 0.5) {
-      // Dark tar-gravel architectural rooftop membrane with subtle moonlight rim
+      // Dark tar-gravel architectural rooftop membrane with deep-blue sky ambient + moonlight rim
       float grit = hash21(floor(vUv * 28.0) + floor(vSeed * 53.0)) * 0.08;
-      vec3 roofBase = vec3(0.032, 0.042, 0.062) + grit * 0.18;
-      col = roofBase * (0.65 + ndlMoon * vec3(0.6, 0.78, 1.1) * 1.1);
+      vec3 roofBase = vec3(0.036, 0.048, 0.078) + grit * 0.18;
+      col = roofBase * (0.78 + ndlMoon * vec3(0.55, 0.78, 1.15) * 1.15);
     } else if (vPartType > 1.5 && vPartType < 2.5) {
       // PartType 2: Recessed dark mechanical louver floors
       float louver = 0.45 + 0.55 * step(0.42, fract(worldV * 7.5));
       float vertFin = step(0.92, fract(worldU * 0.6));
-      vec3 louverCol = vec3(0.025, 0.034, 0.052) * louver + vec3(0.035, 0.048, 0.072) * vertFin;
-      col = louverCol * (0.52 + ndlMoon * vec3(0.52, 0.7, 1.0) * 1.15 + ndlRim * vec3(0.9, 0.44, 0.28) * 0.45);
-      col += streetGlowCol * streetBounce * 0.06;
+      vec3 louverCol = vec3(0.028, 0.042, 0.068) * louver + vec3(0.040, 0.056, 0.088) * vertFin;
+      col = louverCol * (0.72 + ndlMoon * vec3(0.52, 0.74, 1.1) * 1.15 + ndlRim * vec3(1.0, 0.48, 0.24) * 0.62);
+      col += streetGlowCol * streetBounce * 0.08;
     } else if (vPartType > 0.5 && vPartType < 1.5) {
       // PartType 1: Weathered brutalist precast concrete / brushed aluminum columns, balconies, pipes & parapets
       float grain = hash21(floor(vec2(worldU * 6.0, worldV * 6.0)) + floor(vSeed * 17.0));
@@ -184,17 +184,17 @@ export const skylineWindowFragmentShader = /* glsl */ `
       float rainStreak = smoothstep(0.68, 0.94, streakCol) * (1.0 - fract(worldV * 0.52));
       float panelSeam = step(0.95, fract(worldU * 0.48)) + step(0.94, fract(worldV * 0.52));
 
-      vec3 concreteTone = mix(vec3(0.044, 0.052, 0.072), vec3(0.074, 0.078, 0.098), fract(vSeed * 5.3));
-      vec3 rustTint = vec3(0.11, 0.052, 0.032);
+      vec3 concreteTone = mix(vec3(0.052, 0.064, 0.095), vec3(0.082, 0.088, 0.118), fract(vSeed * 5.3));
+      vec3 rustTint = vec3(0.115, 0.056, 0.036);
       vec3 baseTone = mix(concreteTone, rustTint, rainStreak * step(0.75, macroWear) * 0.42);
-      baseTone *= (0.82 + grain * 0.24 - rainStreak * 0.16) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.36);
+      baseTone *= (0.84 + grain * 0.24 - rainStreak * 0.15) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.34);
 
       // Subtle architectural podium storefront warmth near street level
       float isLobby = step(vLocalPos.y, 0.055) * step(0.32, fract(worldU * 0.55)) * step(0.28, fract(worldV * 1.1)) * step(0.42, vSeed);
-      vec3 litMetal = baseTone * (0.42 + ndlMoon * vec3(0.58, 0.72, 1.05) * 1.25 + ndlRim * vec3(0.96, 0.48, 0.28) * 0.58);
-      litMetal += envRefl * (0.05 + fresnel * 0.17);
+      vec3 litMetal = baseTone * (0.62 + ndlMoon * vec3(0.56, 0.76, 1.12) * 1.25 + ndlRim * vec3(1.0, 0.48, 0.26) * 0.72);
+      litMetal += envRefl * (0.07 + fresnel * 0.18);
       litMetal += vec3(0.95, 0.62, 0.32) * isLobby * 0.32;
-      litMetal += streetGlowCol * streetBounce * 0.16;
+      litMetal += streetGlowCol * streetBounce * 0.18;
       col = litMetal;
     } else {
       // PartType 0 (Curtain-Wall Shaft) & PartType 3 (Crown Glass / Skybridge Glazing)
@@ -210,21 +210,21 @@ export const skylineWindowFragmentShader = /* glsl */ `
       float bezelShadow = smoothstep(0.095, 0.135, cellUv.x) * smoothstep(0.905, 0.865, cellUv.x)
                         * smoothstep(0.22, 0.265, cellUv.y) * smoothstep(0.94, 0.895, cellUv.y);
 
-      float colTone = 0.042 + 0.024 * fract(vSeed * 9.7);
-      vec3 frameBase = vec3(colTone, colTone * 1.15, colTone * 1.44);
-      vec3 frameCol = frameBase * (0.45 + ndlMoon * vec3(0.62, 0.78, 1.1) * 1.2 + ndlRim * vec3(0.96, 0.46, 0.28) * 0.52);
-      frameCol += envRefl * 0.08;
-      frameCol += streetGlowCol * streetBounce * 0.11;
+      float colTone = 0.048 + 0.024 * fract(vSeed * 9.7);
+      vec3 frameBase = vec3(colTone, colTone * 1.18, colTone * 1.52);
+      vec3 frameCol = frameBase * (0.62 + ndlMoon * vec3(0.58, 0.78, 1.14) * 1.2 + ndlRim * vec3(1.0, 0.48, 0.26) * 0.68);
+      frameCol += envRefl * 0.10;
+      frameCol += streetGlowCol * streetBounce * 0.12;
 
       // Dark tinted reflective curtain-wall glass (roughness 0.12, metalness 0.85)
-      vec3 glassTint = mix(vec3(0.024, 0.046, 0.084), vec3(0.018, 0.034, 0.064), fract(vSeed * 3.1));
+      vec3 glassTint = mix(vec3(0.026, 0.052, 0.098), vec3(0.020, 0.038, 0.076), fract(vSeed * 3.1));
       float specMoon = ggxSpec(N, V, moonDir, 0.12);
       float specRim = ggxSpec(N, V, rimDir, 0.16) * (1.0 - uStorm * 0.72);
-      float glassFresnel = 0.14 + 0.78 * fresnel;
-      vec3 glassRefl = glassTint * 0.35 + envRefl * (0.62 + 0.55 * glassFresnel)
-                     + vec3(0.68, 0.82, 1.05) * specMoon * 0.48
-                     + vec3(1.0, 0.56, 0.32) * specRim * 0.28;
-      glassRefl += streetGlowCol * streetBounce * 0.09;
+      float glassFresnel = 0.16 + 0.78 * fresnel;
+      vec3 glassRefl = glassTint * 0.42 + envRefl * (0.66 + 0.54 * glassFresnel)
+                     + vec3(0.62, 0.80, 1.10) * specMoon * 0.46
+                     + vec3(1.0, 0.54, 0.28) * specRim * 0.34;
+      glassRefl += streetGlowCol * streetBounce * 0.10;
 
       // Organic, irregular office lighting clustered by floor bands and 3-bay suites
       float floorBand = hash21(vec2(cellId.y, floor(vSeed * 97.0)));
@@ -246,20 +246,20 @@ export const skylineWindowFragmentShader = /* glsl */ `
       // Realistic color temperatures: warm tungsten (2700-3200K), cool fluorescent (4500-5500K), rare muted cyan/amber accents
       float tempRoll = clamp(hash21(vec2(suiteGroup, cellId.y + 4.9)) + (vColorTemp - 0.5) * 0.68, 0.0, 1.0);
       vec3 lampCol;
-      if (tempRoll < 0.38) {
-        lampCol = vec3(1.0, 0.74, 0.44);
-      } else if (tempRoll < 0.60) {
-        lampCol = vec3(1.0, 0.85, 0.62);
+      if (tempRoll < 0.42) {
+        lampCol = vec3(1.0, 0.72, 0.42);
+      } else if (tempRoll < 0.64) {
+        lampCol = vec3(1.0, 0.84, 0.60);
       } else if (tempRoll < 0.91) {
-        lampCol = vec3(0.78, 0.89, 1.0);
+        lampCol = vec3(0.76, 0.88, 1.0);
       } else if (tempRoll < 0.965) {
-        lampCol = vec3(0.40, 0.82, 0.98);
+        lampCol = vec3(0.38, 0.80, 0.96);
       } else {
         lampCol = vec3(1.0, 0.56, 0.34);
       }
 
-      float peakCluster = step(0.87, suiteRnd) * step(0.74, floorBand);
-      float litIntensity = occupied * (0.24 + 0.42 * bayRnd + peakCluster * 0.54);
+      float peakCluster = step(0.88, suiteRnd) * step(0.76, floorBand);
+      float litIntensity = occupied * (0.26 + 0.40 * bayRnd + peakCluster * 0.48);
 
       vec3 interior = vec3(0.0);
       if (litIntensity > 0.01) {
@@ -282,17 +282,17 @@ export const skylineWindowFragmentShader = /* glsl */ `
 
       // Restrained architectural crown accent strip only on select skyscrapers (~18%) to avoid excessive neon
       float hasCrownStrip = step(0.82, vSeed) * (isAccentTier ? 1.0 : 0.0) * smoothstep(0.84, 0.97, vUv.y);
-      vec3 stripCol = fract(vSeed * 11.3) > 0.45 ? vec3(0.36, 1.08, 1.48) : vec3(1.38, 0.56, 0.30);
-      col += stripCol * hasCrownStrip * 0.78;
+      vec3 stripCol = fract(vSeed * 11.3) > 0.45 ? vec3(0.32, 0.94, 1.24) : vec3(1.18, 0.50, 0.26);
+      col += stripCol * hasCrownStrip * 0.62;
     }
 
-    // Height-based exponential atmospheric perspective blending smoothly into BR2049 dusk sky (deep navy-purple / muted magenta / warm orange)
+    // Height-based exponential atmospheric perspective blending smoothly into deep-blue / magenta / warm orange BR2049 dusk haze
     float dist = length(cameraPosition - vWorldPos);
     float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.036);
     float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.76 + 0.56 * heightFactor), 2.0));
-    vec3 upperFogTint = mix(uFogColor, vec3(0.068, 0.034, 0.125), 0.62 * (1.0 - uStorm * 0.72));
-    vec3 midFogTint = mix(uFogColor, vec3(0.185, 0.062, 0.138), 0.52 * (1.0 - uStorm * 0.76));
-    vec3 horizFogTint = mix(uFogColor, vec3(0.245, 0.095, 0.088), 0.48 * (1.0 - uStorm * 0.8));
+    vec3 upperFogTint = mix(uFogColor, vec3(0.052, 0.056, 0.148), 0.64 * (1.0 - uStorm * 0.72));
+    vec3 midFogTint = mix(uFogColor, vec3(0.165, 0.072, 0.155), 0.54 * (1.0 - uStorm * 0.76));
+    vec3 horizFogTint = mix(uFogColor, vec3(0.245, 0.098, 0.088), 0.50 * (1.0 - uStorm * 0.8));
     vec3 aerialColor = mix(horizFogTint, midFogTint, smoothstep(0.0, 0.55, 1.0 - heightFactor));
     aerialColor = mix(aerialColor, upperFogTint, smoothstep(0.45, 1.0, 1.0 - heightFactor));
     col = mix(col, aerialColor, clamp(fogAmount, 0.0, 0.96));

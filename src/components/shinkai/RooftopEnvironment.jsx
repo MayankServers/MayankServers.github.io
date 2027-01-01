@@ -487,13 +487,13 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
 
   const isHigh = quality === 'high'
 
-  // Restrained HDR emissive colors so UnrealBloomPass (threshold 1.08) keeps lights & cans crisp
-  const kioskDoorHdr = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.22), [])
-  const bulbHdr = useMemo(() => new THREE.Color('#ffe8bd').multiplyScalar(1.45), [])
-  const neonCoralBase = useMemo(() => new THREE.Color('#ff6e4d').multiplyScalar(1.38), [])
-  const neonCyanBase = useMemo(() => new THREE.Color('#5cd2ff').multiplyScalar(1.35), [])
-  const beaconHdr = useMemo(() => new THREE.Color('#ff3e28').multiplyScalar(1.95), [])
-  const railStripHdr = useMemo(() => new THREE.Color('#ff885e').multiplyScalar(1.22), [])
+  // Restrained HDR emissive colors matched to selective UnrealBloomPass (threshold 0.98)
+  const kioskDoorHdr = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.12), [])
+  const bulbHdr = useMemo(() => new THREE.Color('#ffe8bd').multiplyScalar(1.30), [])
+  const neonCoralBase = useMemo(() => new THREE.Color('#ff6e4d').multiplyScalar(1.26), [])
+  const neonCyanBase = useMemo(() => new THREE.Color('#54ccf5').multiplyScalar(1.22), [])
+  const beaconHdr = useMemo(() => new THREE.Color('#ff3e28').multiplyScalar(1.85), [])
+  const railStripHdr = useMemo(() => new THREE.Color('#ff885e').multiplyScalar(1.08), [])
 
   const localCableGeo = useMemo(
     () =>

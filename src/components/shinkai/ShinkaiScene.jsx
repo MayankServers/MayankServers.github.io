@@ -96,8 +96,8 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
 
-  const fogColor = weather === 'storm' ? '#060812' : weather === 'drizzle' ? '#0a0b1a' : '#0f0b1d'
-  const fogDensity = weather === 'storm' ? 0.0225 : weather === 'drizzle' ? 0.0195 : 0.0168
+  const fogColor = weather === 'storm' ? '#050811' : weather === 'drizzle' ? '#080c1a' : '#0c1024'
+  const fogDensity = weather === 'storm' ? 0.022 : weather === 'drizzle' ? 0.019 : 0.0162
   const shadowSize = quality === 'high' ? 2048 : 1024
   const envRes = quality === 'high' ? 256 : 128
 
@@ -107,62 +107,62 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
       <color attach="background" args={[fogColor]} />
       <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
 
-      {/* Offline procedural IBL environment map matching the Blade Runner 2049 dusk sky for natural building & metal response */}
+      {/* Offline procedural IBL environment map matching the Blade Runner 2049 deep-blue + amber sunset rig */}
       <Environment
         resolution={envRes}
         frames={1}
-        environmentIntensity={weather === 'storm' ? 0.36 : weather === 'drizzle' ? 0.48 : 0.66}
+        environmentIntensity={weather === 'storm' ? 0.42 : weather === 'drizzle' ? 0.56 : 0.78}
       >
-        {/* Deep navy-purple zenith sky dome */}
-        <Lightformer
-          form="circle"
-          intensity={1.1}
-          color="#3a2c7c"
-          position={[0, 12, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[40, 40, 1]}
-        />
-        {/* Muted magenta mid-atmosphere wash */}
+        {/* Deep cobalt-blue zenith sky dome */}
         <Lightformer
           form="circle"
           intensity={1.35}
-          color="#9e3f78"
+          color="#28488c"
+          position={[0, 12, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[42, 42, 1]}
+        />
+        {/* Muted magenta-indigo mid-atmosphere wash */}
+        <Lightformer
+          form="circle"
+          intensity={1.25}
+          color="#803d74"
           position={[-10, 6.5, -14]}
           rotation={[0.25, 0.45, 0]}
           scale={[28, 16, 1]}
         />
-        {/* Warm orange sunset horizon scattering */}
+        {/* Warm orange sunset horizon scattering (aligned with uSunDir on right-back) */}
         <Lightformer
           form="circle"
-          intensity={2.1}
-          color="#ff863d"
-          position={[8, 2.8, -16]}
-          rotation={[0, -0.35, 0]}
-          scale={[32, 13, 1]}
+          intensity={2.25}
+          color="#ff8338"
+          position={[9, 3.0, -16]}
+          rotation={[0, -0.32, 0]}
+          scale={[32, 14, 1]}
         />
-        {/* Subtle cool cyan urban neon bounce on right flank */}
+        {/* Restrained cool cyan urban neon bounce on right flank */}
         <Lightformer
           form="circle"
-          intensity={1.05}
-          color="#48c4ff"
+          intensity={0.95}
+          color="#46bce8"
           position={[18, 2.5, 4]}
           rotation={[0, -Math.PI / 2, 0]}
           scale={[20, 12, 1]}
         />
-        {/* Subtle cool-slate dusk city bounce on camera-facing +Z side */}
+        {/* Deep-blue twilight city bounce on camera-facing +Z side so rooftop props & train never crush black */}
         <Lightformer
           form="circle"
-          intensity={1.15}
-          color="#828fb8"
-          position={[0, 2.8, 18]}
+          intensity={1.35}
+          color="#4e74b5"
+          position={[0, 3.2, 18]}
           rotation={[0, Math.PI, 0]}
-          scale={[30, 14, 1]}
+          scale={[34, 16, 1]}
         />
-        {/* Subtle warm amber-magenta ground bounce */}
+        {/* Subtle warm amber-slate ground bounce */}
         <Lightformer
           form="circle"
-          intensity={0.44}
-          color="#c95b48"
+          intensity={0.48}
+          color="#9e5244"
           position={[0, -10, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={[30, 30, 1]}
@@ -172,15 +172,15 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
       <SkyDome weather={weather} lightningRef={lightningRef} />
       <LightningController weather={weather} lightningRef={lightningRef} />
 
-      {/* Motivated lighting: deep purple-navy sky bounce + cool moonlight key + warm orange-magenta dusk rim */}
+      {/* Motivated lighting: deep cobalt-blue ambient sky + cool blue moonlight shadow key + warm orange sunset rim */}
       <hemisphereLight
-        args={['#644399', '#191224', weather === 'storm' ? 0.30 : weather === 'drizzle' ? 0.40 : 0.52]}
+        args={['#355ca8', '#221820', weather === 'storm' ? 0.42 : weather === 'drizzle' ? 0.56 : 0.78]}
       />
       <directionalLight
         ref={moonLightRef}
-        position={[22, 13, -18]}
-        intensity={weather === 'storm' ? 0.80 : weather === 'drizzle' ? 1.12 : 1.42}
-        color="#c2c6ff"
+        position={[-20, 16, -12]}
+        intensity={weather === 'storm' ? 0.85 : weather === 'drizzle' ? 1.18 : 1.50}
+        color="#8fb4f0"
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-28}
@@ -191,13 +191,13 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         shadow-camera-far={72}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
-        shadow-radius={3}
+        shadow-radius={4}
       />
-      {/* Dramatic warm orange sunset horizon rim grazing building & rooftop silhouettes */}
+      {/* Warm orange sunset horizon key aligned EXACTLY with sky uSunDir ([0.32, 0.14, -1.0]) */}
       <directionalLight
-        position={[-16, 4.0, -24]}
-        intensity={weather === 'storm' ? 0.14 : weather === 'drizzle' ? 0.28 : 0.62}
-        color="#ff7f3d"
+        position={[18, 5.2, -26]}
+        intensity={weather === 'storm' ? 0.18 : weather === 'drizzle' ? 0.42 : 0.92}
+        color="#ff7a36"
       />
 
       <RooftopEnvironment
