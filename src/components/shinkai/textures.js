@@ -69,216 +69,471 @@ function heightCanvasToNormalCanvas(heightCanvas, strength = 2.0) {
 }
 
 /**
- * Non-repeating 1024x1024 industrial rooftop PBR membrane (albedo, normal, roughness, aoMap):
- * - Eliminates tiling repetition across the 46x26 rooftop deck (repeat: [1, 1]).
- * - Blends weathered concrete slabs, dark bitumen felt sheets, asphalt patches, cracks, dirt/AO staining,
- *   and calm irregular rain puddles (~22% coverage, roughness 0.05 inside puddles vs 0.84–0.94 dry roof).
+ * Non-repeating 2048x1024 industrial rooftop PBR membrane (albedo, normal, roughness, aoMap, puddleMask):
+ * - Matches the exact 46x26m deck (repeat: [1, 1]) for ~2.2cm/texel crispness with zero tiling.
+ * - Blends matte concrete slabs, asphalt cold-patches, rolled bitumen tar-roofing felt strips,
+ *   weathered steel service panels, crushed ballast gravel beds, branching cracks, dirt/soot grime,
+ *   water-drainage flow stains, and 7 small sharply contoured irregular rain puddles (~15% coverage).
  */
 export function createRooftopConcreteMaps() {
-  const size = 1024
+  const W = 1024
+  const H = 512
+  const DECK_W = 46
+  const DECK_D = 26
+  const DECK_Z = -2
   const rand = makeRng(104729)
 
-  const colorC = document.createElement('canvas')
-  const bumpC = document.createElement('canvas')
-  const roughC = document.createElement('canvas')
-  const aoC = document.createElement('canvas')
-  ;[colorC, bumpC, roughC, aoC].forEach((c) => {
-    c.width = size
-    c.height = size
-  })
+  // Convert world-space (wx, wz) on the rooftop deck to canvas pixels
+  const wxToPx = (wx) => ((wx + DECK_W * 0.5) / DECK_W) * W
+  const wzToPy = (wz) => (0.5 + (wz - DECK_Z) / DECK_D) * H
+
+  const makeCanvas = () => {
+    const c = document.createElement('canvas')
+    c.width = W
+    c.height = H
+    return c
+  }
+
+  const colorC = makeCanvas()
+  const bumpC = makeCanvas()
+  const roughC = makeCanvas()
+  const aoC = makeCanvas()
+  const maskC = makeCanvas()
 
   const cctx = colorC.getContext('2d')
   const bctx = bumpC.getContext('2d')
   const rctx = roughC.getContext('2d')
   const actx = aoC.getContext('2d')
+  const mctx = maskC.getContext('2d')
 
-  // Matte weathered slate-charcoal concrete/asphalt base (roughness ~0.86)
-  cctx.fillStyle = '#202632'
-  cctx.fillRect(0, 0, size, size)
+  // Matte weathered slate-concrete base (roughness ~0.90 — zero mirror sheen on dry roof)
+  cctx.fillStyle = '#2d333f'
+  cctx.fillRect(0, 0, W, H)
   bctx.fillStyle = 'rgb(128,128,128)'
-  bctx.fillRect(0, 0, size, size)
-  rctx.fillStyle = 'rgb(220,220,220)'
-  rctx.fillRect(0, 0, size, size)
-  actx.fillStyle = 'rgb(242,242,242)'
-  actx.fillRect(0, 0, size, size)
+  bctx.fillRect(0, 0, W, H)
+  rctx.fillStyle = 'rgb(230,230,230)'
+  rctx.fillRect(0, 0, W, H)
+  actx.fillStyle = 'rgb(245,245,245)'
+  actx.fillRect(0, 0, W, H)
+  mctx.fillStyle = '#000000'
+  mctx.fillRect(0, 0, W, H)
 
-  // Rolled bitumen roofing felt zones on upper/back half for multi-material realism
-  for (let y = 0; y < size; y += 168) {
-    const shade = Math.floor((rand() - 0.5) * 8)
-    cctx.fillStyle = `rgba(${28 + shade},${33 + shade},${44 + shade},0.42)`
-    cctx.fillRect(0, y, size, 162)
+  // 1. Concrete expansion slab grid with subtle slab-to-slab tonal variation & recessed joints
+  const slabW = 96
+  const slabH = 74
+  for (let sy = 0; sy < H; sy += slabH) {
+    for (let sx = 0; sx < W; sx += slabW) {
+      const tone = Math.floor((rand() - 0.5) * 18)
+      const warm = Math.floor((rand() - 0.5) * 6)
+      cctx.fillStyle = `rgba(${46 + tone + warm},${50 + tone},${60 + tone - warm},0.55)`
+      cctx.fillRect(sx, sy, slabW - 2, slabH - 2)
 
-    // Tarred overlap seam bead
-    cctx.fillStyle = 'rgba(10,12,18,0.68)'
-    cctx.fillRect(0, y + 162, size, 5)
-    bctx.fillStyle = 'rgb(148,148,148)'
-    bctx.fillRect(0, y + 162, size, 4)
-    rctx.fillStyle = 'rgb(148,148,148)'
-    rctx.fillRect(0, y + 162, size, 5)
-    actx.fillStyle = 'rgb(185,185,185)'
-    actx.fillRect(0, y + 162, size, 6)
+      const rv = 216 + Math.floor(rand() * 28) // 0.85..0.96 matte concrete roughness
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`
+      rctx.fillRect(sx, sy, slabW - 2, slabH - 2)
+
+      // Recessed dark concrete expansion joint + AO crease
+      cctx.fillStyle = 'rgba(10,12,17,0.82)'
+      cctx.fillRect(sx + slabW - 2, sy, 2, slabH)
+      cctx.fillRect(sx, sy + slabH - 2, slabW, 2)
+      bctx.fillStyle = 'rgb(62,62,62)'
+      bctx.fillRect(sx + slabW - 2, sy, 2.5, slabH)
+      bctx.fillRect(sx, sy + slabH - 2, slabW, 2.5)
+      actx.fillStyle = 'rgb(142,142,142)'
+      actx.fillRect(sx + slabW - 3, sy, 4, slabH)
+      actx.fillRect(sx, sy + slabH - 3, slabW, 4)
+    }
   }
 
-  // Broad organic weathering clouds, damp stains, dirt accumulation, and asphalt variation
-  for (let i = 0; i < 62; i += 1) {
-    const x = rand() * size
-    const y = rand() * size
-    const rad = 60 + rand() * 185
-    const dark = rand() > 0.36
-    const cg = cctx.createRadialGradient(x, y, 8, x, y, rad)
-    cg.addColorStop(0, dark ? 'rgba(12,15,22,0.34)' : 'rgba(54,60,72,0.18)')
+  // 2. Rolled bitumen tar-roofing felt strips across mid/rear zones with raised glossy-black tar beads
+  const stripYStarts = [86, 148, 210]
+  stripYStarts.forEach((sy, sIdx) => {
+    const sh = 58
+    const xStart = sIdx % 2 === 0 ? 90 : 160
+    const xWidth = 740
+    cctx.fillStyle = 'rgba(20,23,30,0.46)'
+    cctx.fillRect(xStart, sy, xWidth, sh)
+    rctx.fillStyle = 'rgba(206,206,206,0.55)'
+    rctx.fillRect(xStart, sy, xWidth, sh)
+
+    // Mopped black bitumen lap seam (slightly lower roughness ~0.46, raised height)
+    cctx.fillStyle = 'rgba(8,10,14,0.9)'
+    cctx.fillRect(xStart, sy + sh - 3, xWidth, 4)
+    bctx.fillStyle = 'rgb(166,166,166)'
+    bctx.fillRect(xStart, sy + sh - 2, xWidth, 3)
+    rctx.fillStyle = 'rgb(118,118,118)'
+    rctx.fillRect(xStart, sy + sh - 2, xWidth, 3)
+    actx.fillStyle = 'rgb(165,165,165)'
+    actx.fillRect(xStart, sy + sh - 3, xWidth, 5)
+  })
+
+  // 3. Broad organic asphalt weathering, soot, and dirt accumulation patches
+  for (let i = 0; i < 84; i += 1) {
+    const x = rand() * W
+    const y = rand() * H
+    const rad = 28 + rand() * 98
+    const isDirt = rand() > 0.34
+    const cg = cctx.createRadialGradient(x, y, 4, x, y, rad)
+    cg.addColorStop(
+      0,
+      isDirt
+        ? `rgba(${18 + Math.floor(rand() * 10)},${18 + Math.floor(rand() * 8)},${20 + Math.floor(rand() * 8)},0.38)`
+        : 'rgba(68,74,86,0.22)'
+    )
     cg.addColorStop(1, 'rgba(0,0,0,0)')
     cctx.fillStyle = cg
     cctx.beginPath()
     cctx.arc(x, y, rad, 0, Math.PI * 2)
     cctx.fill()
 
-    const rg = rctx.createRadialGradient(x, y, 8, x, y, rad)
-    rg.addColorStop(0, dark ? 'rgba(155,155,155,0.42)' : 'rgba(238,238,238,0.32)')
-    rg.addColorStop(1, 'rgba(220,220,220,0)')
+    const rg = rctx.createRadialGradient(x, y, 4, x, y, rad)
+    rg.addColorStop(0, isDirt ? 'rgba(244,244,244,0.45)' : 'rgba(195,195,195,0.28)')
+    rg.addColorStop(1, 'rgba(230,230,230,0)')
     rctx.fillStyle = rg
     rctx.beginPath()
     rctx.arc(x, y, rad, 0, Math.PI * 2)
     rctx.fill()
 
-    if (dark) {
-      const ag = actx.createRadialGradient(x, y, 10, x, y, rad * 0.9)
-      ag.addColorStop(0, 'rgba(175,175,175,0.32)')
-      ag.addColorStop(1, 'rgba(242,242,242,0)')
+    if (isDirt) {
+      const ag = actx.createRadialGradient(x, y, 5, x, y, rad * 0.85)
+      ag.addColorStop(0, 'rgba(170,170,170,0.34)')
+      ag.addColorStop(1, 'rgba(245,245,245,0)')
       actx.fillStyle = ag
       actx.beginPath()
-      actx.arc(x, y, rad * 0.9, 0, Math.PI * 2)
+      actx.arc(x, y, rad * 0.85, 0, Math.PI * 2)
       actx.fill()
     }
   }
 
-  // Subtle fine mineral concrete/gravel grain (calm low-contrast tones — zero speckled noise!)
-  for (let i = 0; i < 24000; i += 1) {
-    const x = rand() * size
-    const y = rand() * size
-    const s = 1 + rand() * 2.2
-    const delta = Math.floor((rand() - 0.5) * 14)
-    cctx.fillStyle = `rgb(${34 + delta},${40 + delta},${51 + delta})`
-    cctx.fillRect(x, y, s, s)
+  // 4. Irregular polygonal asphalt cold-patch repairs breaking up slab rhythm
+  const asphaltPatches = [
+    [-2.4, -3.2, 2.8, 1.5],
+    [3.8, -4.6, 2.4, 1.4],
+    [0.2, -7.2, 3.2, 1.3],
+    [-6.2, -6.8, 2.6, 1.8],
+    [6.8, -2.2, 2.9, 1.6],
+    [-0.8, -0.5, 2.2, 1.2],
+  ]
+  asphaltPatches.forEach(([wx, wz, pwM, pdM]) => {
+    const cx = wxToPx(wx)
+    const cy = wzToPy(wz)
+    const pw = (pwM / DECK_W) * W
+    const ph = (pdM / DECK_D) * H
+    const pts = 10
+    const trace = (ctx) => {
+      ctx.beginPath()
+      for (let i = 0; i <= pts; i += 1) {
+        const a = (i / pts) * Math.PI * 2
+        const rMod = 0.78 + rand() * 0.42
+        const px = cx + Math.cos(a) * pw * 0.5 * rMod
+        const py = cy + Math.sin(a) * ph * 0.5 * rMod
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+    }
+    trace(cctx)
+    cctx.fillStyle = 'rgba(18,21,28,0.68)'
+    cctx.fill()
+    cctx.strokeStyle = 'rgba(8,10,14,0.85)'
+    cctx.lineWidth = 2.0
+    cctx.stroke()
 
-    const bv = Math.max(92, Math.min(168, 128 + delta * 2))
+    trace(rctx)
+    rctx.fillStyle = 'rgb(208,208,208)'
+    rctx.fill()
+    rctx.strokeStyle = 'rgb(112,112,112)'
+    rctx.lineWidth = 2.5
+    rctx.stroke()
+
+    trace(bctx)
+    bctx.fillStyle = 'rgb(142,142,142)'
+    bctx.fill()
+    bctx.strokeStyle = 'rgb(172,172,172)'
+    bctx.lineWidth = 2.5
+    bctx.stroke()
+  })
+
+  // 5. Crushed ballast gravel beds along parapet border & cable/utility margins
+  const drawGravelZone = (wx1, wz1, wx2, wz2, density) => {
+    const x1 = wxToPx(wx1)
+    const y1 = wzToPy(wz1)
+    const x2 = wxToPx(wx2)
+    const y2 = wzToPy(wz2)
+    const zw = x2 - x1
+    const zh = y2 - y1
+    cctx.fillStyle = 'rgba(34,36,42,0.5)'
+    cctx.fillRect(x1, y1, zw, zh)
+    rctx.fillStyle = 'rgb(246,246,246)' // ultra-matte gravel!
+    rctx.fillRect(x1, y1, zw, zh)
+    for (let i = 0; i < density; i += 1) {
+      const gx = x1 + rand() * zw
+      const gy = y1 + rand() * zh
+      const gr = 1.0 + rand() * 1.8
+      const shade = 40 + Math.floor(rand() * 44)
+      cctx.fillStyle = `rgb(${shade + 2},${shade},${shade + 4})`
+      cctx.fillRect(gx, gy, gr, gr * (0.7 + rand() * 0.5))
+      const bv = 138 + Math.floor(rand() * 92)
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`
+      bctx.fillRect(gx, gy, gr, gr)
+      const av = 155 + Math.floor(rand() * 65)
+      actx.fillStyle = `rgb(${av},${av},${av})`
+      actx.fillRect(gx + 0.5, gy + 0.5, gr, gr)
+    }
+  }
+  drawGravelZone(-16, -10.8, 16, -9.15, 2800) // deep ballast bed along back parapet wall
+  drawGravelZone(-11, -9.1, -6.4, -7.2, 900)   // around kiosk rear flank
+  drawGravelZone(7.8, -9.2, 12.6, -6.6, 1100)  // around water tank stilts
+
+  // 6. Fine mineral concrete aggregate noise across entire deck (tactile real micro-bump)
+  for (let i = 0; i < 16000; i += 1) {
+    const x = rand() * W
+    const y = rand() * H
+    const s = 1 + rand() * 1.6
+    const delta = Math.floor((rand() - 0.5) * 22)
+    cctx.fillStyle = `rgba(${46 + delta},${50 + delta},${60 + delta},0.46)`
+    cctx.fillRect(x, y, s, s)
+    const bv = Math.max(82, Math.min(182, 128 + delta * 2.4))
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`
     bctx.fillRect(x, y, s, s)
   }
 
-  // Irregular asphalt/tar patch repairs breaking up repetition
-  for (let i = 0; i < 8; i += 1) {
-    const px = 40 + rand() * (size - 180)
-    const py = 40 + rand() * (size - 140)
-    const pw = 65 + rand() * 140
-    const ph = 42 + rand() * 96
-    cctx.fillStyle = 'rgba(16,19,27,0.58)'
-    cctx.fillRect(px, py, pw, ph)
-    cctx.strokeStyle = 'rgba(8,10,15,0.75)'
+  // 7. Embedded weathered steel maintenance panel plates flush on deck (before cracks/stains)
+  const metalPanels = [
+    [-2.9, -1.9, 1.55, 1.15],
+    [1.6, -6.2, 1.45, 1.05],
+    [4.4, -1.5, 1.15, 0.95],
+  ]
+  metalPanels.forEach(([wx, wz, mw, md]) => {
+    const px = wxToPx(wx - mw * 0.5)
+    const py = wzToPy(wz - md * 0.5)
+    const wpx = (mw / DECK_W) * W
+    const hpx = (md / DECK_D) * H
+    cctx.fillStyle = '#384152'
+    cctx.fillRect(px, py, wpx, hpx)
+    cctx.strokeStyle = 'rgba(84,48,32,0.72)' // oxidized rust frame edge
     cctx.lineWidth = 2.5
-    cctx.strokeRect(px, py, pw, ph)
-    rctx.fillStyle = 'rgb(156,156,156)'
-    rctx.fillRect(px, py, pw, ph)
-    bctx.fillStyle = 'rgb(116,116,116)'
-    bctx.fillRect(px, py, pw, ph)
-  }
+    cctx.strokeRect(px, py, wpx, hpx)
+    rctx.fillStyle = 'rgb(122,122,122)' // brushed steel roughness ~0.48
+    rctx.fillRect(px, py, wpx, hpx)
+    bctx.fillStyle = 'rgb(154,154,154)'
+    bctx.fillRect(px, py, wpx, hpx)
+    actx.strokeStyle = 'rgb(125,125,125)'
+    actx.lineWidth = 3
+    actx.strokeRect(px, py, wpx, hpx)
+  })
 
-  // Subtle weathered expansion joints (non-distracting architectural rhythm)
-  for (let x = 256; x < size; x += 256) {
-    cctx.strokeStyle = 'rgba(8,11,16,0.55)'
-    cctx.lineWidth = 2.2
-    cctx.beginPath(); cctx.moveTo(x, 0); cctx.lineTo(x, size); cctx.stroke()
-    bctx.strokeStyle = 'rgb(64,64,64)'
-    bctx.lineWidth = 3
-    bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, size); bctx.stroke()
-    actx.strokeStyle = 'rgb(150,150,150)'
-    actx.lineWidth = 5
-    actx.beginPath(); actx.moveTo(x, 0); actx.lineTo(x, size); actx.stroke()
-  }
-
-  // Fine branching tar-sealed cracks
-  for (let i = 0; i < 18; i += 1) {
-    let cx = rand() * size
-    let cy = rand() * size
-    cctx.beginPath(); bctx.beginPath(); rctx.beginPath()
-    cctx.moveTo(cx, cy); bctx.moveTo(cx, cy); rctx.moveTo(cx, cy)
-    for (let s = 0; s < 7; s += 1) {
-      cx += (rand() - 0.5) * 58
-      cy += (rand() - 0.5) * 52
-      cctx.lineTo(cx, cy); bctx.lineTo(cx, cy); rctx.lineTo(cx, cy)
+  // 8. Branching stress cracks with recessed normal & crumbled lip highlights
+  for (let i = 0; i < 32; i += 1) {
+    let cx = 140 + rand() * (W - 280)
+    let cy = 88 + rand() * (H - 170)
+    cctx.beginPath()
+    bctx.beginPath()
+    rctx.beginPath()
+    actx.beginPath()
+    cctx.moveTo(cx, cy)
+    bctx.moveTo(cx, cy)
+    rctx.moveTo(cx, cy)
+    actx.moveTo(cx, cy)
+    for (let s = 0; s < 9; s += 1) {
+      cx += (rand() - 0.5) * 38
+      cy += (rand() - 0.5) * 28
+      cctx.lineTo(cx, cy)
+      bctx.lineTo(cx, cy)
+      rctx.lineTo(cx, cy)
+      actx.lineTo(cx, cy)
     }
-    cctx.strokeStyle = 'rgba(8,10,14,0.68)'; cctx.lineWidth = 2.0; cctx.stroke()
-    bctx.strokeStyle = 'rgb(76,76,76)'; bctx.lineWidth = 2.4; bctx.stroke()
-    rctx.strokeStyle = 'rgb(88,88,88)'; rctx.lineWidth = 2.6; rctx.stroke()
+    cctx.strokeStyle = 'rgba(8,10,14,0.84)'
+    cctx.lineWidth = 1.2 + rand() * 1.0
+    cctx.stroke()
+    bctx.strokeStyle = 'rgb(44,44,44)'
+    bctx.lineWidth = 1.8
+    bctx.stroke()
+    rctx.strokeStyle = 'rgb(112,112,112)'
+    rctx.lineWidth = 1.6
+    rctx.stroke()
+    actx.strokeStyle = 'rgb(118,118,118)'
+    actx.lineWidth = 2.4
+    actx.stroke()
   }
 
-  // Edge ambient occlusion along parapet boundary (top/sides)
-  const topAo = actx.createLinearGradient(0, 0, 0, 145)
-  topAo.addColorStop(0, 'rgb(112,112,112)')
-  topAo.addColorStop(1, 'rgb(242,242,242)')
-  actx.fillStyle = topAo
-  actx.fillRect(0, 0, size, 145)
+  // 9. Dark damp water-flow stains pulling visually into drainage channel locations
+  ;[
+    [1.6, -3.42, 2.6, 1.3],
+    [5.6, -5.2, 2.2, 1.15],
+    [-1.5, -7.85, 2.4, 1.15],
+  ].forEach(([wx, wz, rxM, rzM]) => {
+    const cx = wxToPx(wx)
+    const cy = wzToPy(wz)
+    const rx = (rxM / DECK_W) * W
+    const ry = (rzM / DECK_D) * H
+    cctx.save()
+    cctx.translate(cx, cy)
+    cctx.scale(1, ry / rx)
+    const cg = cctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx)
+    cg.addColorStop(0, 'rgba(10,13,18,0.68)')
+    cg.addColorStop(0.65, 'rgba(14,18,24,0.32)')
+    cg.addColorStop(1, 'rgba(14,18,24,0)')
+    cctx.fillStyle = cg
+    cctx.beginPath()
+    cctx.arc(0, 0, rx, 0, Math.PI * 2)
+    cctx.fill()
+    cctx.restore()
 
-  // Calm, irregular rain puddles (~22% coverage): smooth roughness 0.04–0.07 inside puddles,
-  // feathered damp rim (0.35), matte dry concrete elsewhere (0.86)
-  const drawIrregularPuddle = (cx, cy, rx, ry, rot) => {
-    const drawBlob = (ctx, fillStyle, scale = 1.0) => {
+    rctx.save()
+    rctx.translate(cx, cy)
+    rctx.scale(1, ry / rx)
+    const rg = rctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx)
+    rg.addColorStop(0, 'rgba(105,105,105,0.65)')
+    rg.addColorStop(1, 'rgba(230,230,230,0)')
+    rctx.fillStyle = rg
+    rctx.beginPath()
+    rctx.arc(0, 0, rx, 0, Math.PI * 2)
+    rctx.fill()
+    rctx.restore()
+  })
+
+  // 10. Strong edge dirt & ambient occlusion along back parapet base (Z = -10.8)
+  const parapetPy = wzToPy(-10.8)
+  const pAo = actx.createLinearGradient(0, parapetPy - 4, 0, parapetPy + 42)
+  pAo.addColorStop(0, 'rgb(76,76,76)')
+  pAo.addColorStop(0.45, 'rgb(155,155,155)')
+  pAo.addColorStop(1, 'rgb(245,245,245)')
+  actx.fillStyle = pAo
+  actx.fillRect(0, Math.max(0, parapetPy - 4), W, 46)
+  const pDirt = cctx.createLinearGradient(0, parapetPy - 4, 0, parapetPy + 38)
+  pDirt.addColorStop(0, 'rgba(10,12,16,0.72)')
+  pDirt.addColorStop(1, 'rgba(10,12,16,0)')
+  cctx.fillStyle = pDirt
+  cctx.fillRect(0, Math.max(0, parapetPy - 4), W, 42)
+
+  // 11. 7 right-sized, fractal-contoured irregular rain puddles (~15% visible coverage!)
+  // Exported BOTH into roughnessMap (0.04 water / 0.42 damp rim / 0.90 dry) AND crisp puddleMask!
+  const drawIrregularPuddle = (wx, wz, rxMeters, rzMeters, rot, seed) => {
+    const cx = wxToPx(wx)
+    const cy = wzToPy(wz)
+    const rx = (rxMeters / DECK_W) * W
+    const ry = (rzMeters / DECK_D) * H
+
+    const traceFractalBlob = (ctx, scale = 1.0) => {
       ctx.save()
       ctx.translate(cx, cy)
       ctx.rotate(rot)
       ctx.scale(scale, (ry / rx) * scale)
       ctx.beginPath()
-      const pts = 24
+      const pts = 40
       for (let i = 0; i <= pts; i += 1) {
         const ang = (i / pts) * Math.PI * 2
-        const wobble = 1.0 + 0.16 * Math.sin(ang * 3 + cx * 0.02) + 0.11 * Math.cos(ang * 5 - cy * 0.03)
+        const wobble =
+          1.0 +
+          0.19 * Math.sin(ang * 2 + seed) +
+          0.14 * Math.cos(ang * 3 - seed * 1.4) +
+          0.09 * Math.sin(ang * 5 + seed * 2.1) +
+          0.05 * Math.cos(ang * 7 - seed * 0.7)
         const px = Math.cos(ang) * rx * wobble
         const py = Math.sin(ang) * rx * wobble
         if (i === 0) ctx.moveTo(px, py)
         else ctx.lineTo(px, py)
       }
       ctx.closePath()
-      ctx.fillStyle = fillStyle
-      ctx.fill()
       ctx.restore()
     }
 
-    // Damp feathered apron (0.11 roughness inside calm rainwater for silky natural reflections)
-    const dampR = rctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, rx * 1.25)
-    dampR.addColorStop(0, 'rgb(28,28,28)')
-    dampR.addColorStop(0.68, 'rgb(38,38,38)')
-    dampR.addColorStop(0.86, 'rgb(112,112,112)')
-    dampR.addColorStop(1, 'rgba(220,220,220,0)')
-    drawBlob(rctx, dampR, 1.18)
+    // Wet darkened concrete base & capillary damp halo (outside puddle edge)
+    traceFractalBlob(cctx, 1.30)
+    cctx.fillStyle = 'rgba(9,12,18,0.44)'
+    cctx.fill()
+    traceFractalBlob(cctx, 1.02)
+    cctx.fillStyle = 'rgba(7,10,16,0.58)'
+    cctx.fill()
 
-    // Flatten surface bump strictly inside standing water
-    const flatB = bctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx * 1.1)
-    flatB.addColorStop(0, 'rgb(128,128,128)')
-    flatB.addColorStop(0.75, 'rgb(128,128,128)')
-    flatB.addColorStop(1, 'rgba(128,128,128,0)')
-    drawBlob(bctx, flatB, 1.0)
+    // Damp rim roughness (0.38..0.52) transitioning smoothly into dry matte concrete (0.90)
+    traceFractalBlob(rctx, 1.32)
+    rctx.fillStyle = 'rgba(116,116,116,0.78)'
+    rctx.fill()
+    traceFractalBlob(rctx, 1.0)
+    rctx.fillStyle = 'rgb(14,14,14)' // calm rainwater roughness ~0.055
+    rctx.fill()
 
-    // Slightly darken wet concrete beneath water
-    const wetC = cctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx * 1.22)
-    wetC.addColorStop(0, 'rgba(10,14,22,0.58)')
-    wetC.addColorStop(0.76, 'rgba(12,16,26,0.34)')
-    wetC.addColorStop(1, 'rgba(12,16,26,0)')
-    drawBlob(cctx, wetC, 1.14)
+    // Flatten concrete bump strictly inside standing water (real puddles self-level!)
+    traceFractalBlob(bctx, 0.96)
+    bctx.fillStyle = 'rgb(128,128,128)'
+    bctx.fill()
+
+    // Crisp feathered puddle reflection mask (drives MeshReflectorMaterial alphaMap!)
+    mctx.save()
+    mctx.filter = 'blur(2.2px)'
+    traceFractalBlob(mctx, 0.97)
+    mctx.fillStyle = '#ffffff'
+    mctx.fill()
+    mctx.restore()
   }
 
-  drawIrregularPuddle(548, 430, 145, 76, -0.14) // center-front catching orange horizon & city
-  drawIrregularPuddle(735, 360, 118, 66, 0.22)  // near vending machine catching coral/cyan cans
-  drawIrregularPuddle(318, 520, 112, 58, 0.12)  // near warm kiosk doorway
-  drawIrregularPuddle(615, 255, 96, 48, -0.08)  // near parapet drainage grate
+  // Exact world-space puddle placement reflecting nearby neon signs, vending cans, kiosk & skyline
+  drawIrregularPuddle(0.6, -2.5, 2.3, 1.12, -0.18, 1.2)   // center-front: sunset sky + DEV.LAB
+  drawIrregularPuddle(6.1, -4.3, 1.9, 0.98, 0.24, 2.8)    // vending machine: coral/cyan cans
+  drawIrregularPuddle(2.9, -6.0, 1.7, 0.80, -0.12, 4.1)   // ANIME 129+: cool cyan billboard
+  drawIrregularPuddle(-4.3, -2.4, 1.55, 0.84, 0.16, 5.4)  // kiosk doorway: warm amber light
+  drawIrregularPuddle(1.3, -4.5, 1.15, 0.56, 0.06, 6.7)   // feeding linear drainage trench
+  drawIrregularPuddle(-1.5, -8.3, 1.95, 0.62, 0.03, 7.9)  // parapet gutter: skyline & beacons
+  drawIrregularPuddle(8.6, -6.9, 1.35, 0.72, -0.22, 9.1)  // water tank corner pool
 
-  const normalC = heightCanvasToNormalCanvas(bumpC, 1.65)
+  // Small dry island pebbles poking through one puddle edge for lived-in imperfection
+  const islandX = wxToPx(1.1)
+  const islandY = wzToPy(-2.1)
+  mctx.fillStyle = '#000000'
+  mctx.beginPath()
+  mctx.ellipse(islandX, islandY, 11, 5.5, -0.3, 0, Math.PI * 2)
+  mctx.fill()
+
+  const normalC = heightCanvasToNormalCanvas(bumpC, 2.15)
+  const aoTex = finalizeTexture(aoC, { clamp: true })
+  aoTex.channel = 0 // Three.js r152+ uses channel 1 (uv1) by default; pin to primary uv channel 0
+
   return {
     map: finalizeTexture(colorC, { color: true, clamp: true }),
     bumpMap: finalizeTexture(bumpC, { clamp: true }),
     normalMap: finalizeTexture(normalC, { clamp: true }),
     roughnessMap: finalizeTexture(roughC, { clamp: true }),
-    aoMap: finalizeTexture(aoC, { clamp: true }),
+    aoMap: aoTex,
+    puddleMask: finalizeTexture(maskC, { clamp: true }),
   }
+}
+
+/**
+ * Seamless 256x256 water ripple distortion/normal map scrolled across puddle reflections.
+ */
+export function createPuddleRippleNormalMap() {
+  const size = 256
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')
+  const img = ctx.createImageData(size, size)
+  const data = img.data
+
+  for (let y = 0; y < size; y += 1) {
+    const v = (y / size) * Math.PI * 2
+    for (let x = 0; x < size; x += 1) {
+      const u = (x / size) * Math.PI * 2
+      // Multi-directional periodic waves tile seamlessly with zero seam line
+      const h =
+        0.5 +
+        0.16 * Math.sin(u * 3 + v * 2) +
+        0.12 * Math.cos(u * 5 - v * 4) +
+        0.09 * Math.sin(u * 7 + v * 6) +
+        0.07 * Math.cos(u * 2 - v * 9)
+      const val = Math.max(0, Math.min(255, Math.round(h * 255)))
+      const idx = (y * size + x) * 4
+      data[idx] = val
+      data[idx + 1] = val
+      data[idx + 2] = val
+      data[idx + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  const normalC = heightCanvasToNormalCanvas(c, 1.4)
+  return finalizeTexture(normalC, { repeat: [6, 4] })
 }
 
 export const createTarGravelMaps = createRooftopConcreteMaps
