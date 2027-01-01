@@ -37,15 +37,23 @@ const billboardFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
   void main() {
-    vec2 uv = vUv;
-    float pulse = 0.90 + 0.10 * sin(uTime * 1.4 + floor(vWorldPos.x * 0.2) * 3.1);
-    float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 2.0 - uTime * 0.18) - 0.5));
-    vec3 col = texture2D(uAtlas, uv).rgb * (1.12 + band * 0.24) * pulse;
-    float scan = 0.9 + 0.1 * sin(vUv.y * 220.0 + uTime * 3.2);
+    float seed = floor(vWorldPos.x * 0.25) * 3.17;
+    // Rare subtle holographic scan micro-shift
+    float slot = floor(uTime * 5.0 + seed);
+    float tear = step(0.955, fract(sin(slot * 91.7) * 43758.5))
+               * smoothstep(0.06, 0.0, abs(fract(vUv.y * 2.0) - fract(slot * 0.37)));
+    vec2 uv = vUv + vec2(tear * 0.014, 0.0);
+
+    float pulse = 0.88 + 0.12 * sin(uTime * 1.45 + seed);
+    float band = smoothstep(0.09, 0.0, abs(fract(uv.y * 2.0 - uTime * 0.16 + seed * 0.1) - 0.5));
+    vec3 texCol = texture2D(uAtlas, uv).rgb;
+    vec3 col = texCol * (1.06 + band * 0.26) * pulse;
+    float scan = 0.90 + 0.10 * sin(vUv.y * 240.0 + uTime * 3.4);
     col *= scan;
+
     float dist = length(cameraPosition - vWorldPos);
     float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-    col = mix(col, uFogColor, clamp(fogFactor * 0.72, 0.0, 0.86));
+    col = mix(col, mix(uFogColor, vec3(0.055, 0.062, 0.145), 0.35), clamp(fogFactor * 0.74, 0.0, 0.88));
     gl_FragColor = vec4(col, 1.0);
   }
 `
@@ -887,14 +895,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
       {/* Aerodynamic Neo Delhi 2099 bullet metro & viaduct */}
       <MetroTrain position={[0, 1.4, -27]} />
 
-      {/* Subtle depth-based Blade Runner 2049 atmospheric haze layers */}
+      {/* Subtle depth-based Blade Runner 2049 atmospheric fog layers */}
       <mesh position={[0, 3.8, -16.5]}>
         <planeGeometry args={[96, 18]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0b1020' : weather === 'drizzle' ? '#18142e' : '#2a1636'}
+          color={weather === 'storm' ? '#080e1d' : weather === 'drizzle' ? '#121933' : '#1b1d3a'}
           transparent
-          opacity={weather === 'storm' ? 0.22 : 0.16}
+          opacity={weather === 'storm' ? 0.22 : 0.14}
           depthWrite={false}
           fog={false}
         />
@@ -903,9 +911,9 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
         <planeGeometry args={[132, 26]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0a0f1d' : weather === 'drizzle' ? '#241834' : '#52223d'}
+          color={weather === 'storm' ? '#090e1c' : weather === 'drizzle' ? '#1b1b36' : '#3d2140'}
           transparent
-          opacity={weather === 'storm' ? 0.28 : 0.24}
+          opacity={weather === 'storm' ? 0.26 : 0.20}
           depthWrite={false}
           fog={false}
         />
@@ -914,9 +922,9 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
         <planeGeometry args={[172, 36]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#080c18' : weather === 'drizzle' ? '#2e1d30' : '#7a342c'}
+          color={weather === 'storm' ? '#070b18' : weather === 'drizzle' ? '#251e34' : '#73342c'}
           transparent
-          opacity={weather === 'storm' ? 0.34 : 0.30}
+          opacity={weather === 'storm' ? 0.32 : 0.26}
           depthWrite={false}
           fog={false}
         />

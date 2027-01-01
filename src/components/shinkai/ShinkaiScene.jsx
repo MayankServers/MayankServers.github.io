@@ -212,7 +212,7 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         fogDensity={fogDensity}
         lightningRef={lightningRef}
       />
-      <SkyAnimations weather={weather} />
+      <SkyAnimations quality={quality} weather={weather} />
       <WeatherEffects quality={quality} weather={weather} scrollVelRef={scrollVelRef} />
       <CompanionDrone pointerRef={pointerRef} active={active} inspectVending={inspectVending} />
       <CameraRig
