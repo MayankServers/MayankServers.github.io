@@ -404,8 +404,13 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
       const archIdx = i % archetypes.fg.length
       const w = 4.2 + rand() * 3.8
       const d = 3.8 + rand() * 3.4
+      let tz = z
+      const halfSpan = Math.max(w, d) * 0.65
+      if (Math.abs(x) < 72 && tz > -30.8 - halfSpan && tz < -23.2 + halfSpan) {
+        tz = -31.2 - halfSpan
+      }
       const h = 15 + rand() * 16 + (Math.abs(spread) > 0.6 ? 6 : 0)
-      const tw = { x, z, w, h, d, yaw: (rand() - 0.5) * 0.42, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
+      const tw = { x, z: tz, w, h, d, yaw: (rand() - 0.5) * 0.42, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
       fGroups[archIdx].push(tw)
       linkableTowers.push(tw)
       populateProps(tw, archetypes.fg[archIdx], true)
@@ -423,9 +428,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
       const archIdx = Math.floor(rand() * archetypes.mid.length)
       const w = archIdx === 3 ? 6.2 + rand() * 3.0 : 3.8 + rand() * 4.6
       const d = 3.4 + rand() * 4.2
+      let tz = z
+      const halfSpan = Math.max(w, d) * 0.68
+      if (Math.abs(x) < 72 && tz > -31.2 - halfSpan && tz < -22.8 + halfSpan) {
+        tz = -31.8 - halfSpan
+      }
       const h = 12 + rand() * 15 + valley * (10 + rand() * 22) + (ring === 2 ? 5.5 : 0)
-      const yaw = (rand() - 0.5) * 0.48 + (archIdx === 3 ? Math.atan2(-x, -z) * 0.35 : 0)
-      const tw = { x, z, w, h, d, yaw, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
+      const yaw = (rand() - 0.5) * 0.48 + (archIdx === 3 ? Math.atan2(-x, -tz) * 0.35 : 0)
+      const tw = { x, z: tz, w, h, d, yaw, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
       mGroups[archIdx].push(tw)
       linkableTowers.push(tw)
       populateProps(tw, archetypes.mid[archIdx], false)
@@ -434,12 +444,12 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168
       if (rand() > 0.62 && radius < 56 && h < 32) {
         const bw = 2.4 + rand() * 1.8
         const bh = bw * 0.56
-        const byaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.26
+        const byaw = Math.atan2(-x, -tz) + (rand() - 0.5) * 0.26
         const tile = billboards.length % 4
         billboards.push({
           x: x + Math.sin(byaw) * (d * 0.38),
           y: tw.topY + bh * 0.52 + 0.1,
-          z: z + Math.cos(byaw) * (d * 0.38),
+          z: tz + Math.cos(byaw) * (d * 0.38),
           bw,
           bh,
           yaw: byaw,

@@ -149,6 +149,15 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
           rotation={[0, -Math.PI / 2, 0]}
           scale={[20, 12, 1]}
         />
+        {/* Subtle cool-slate dusk city bounce on camera-facing +Z side */}
+        <Lightformer
+          form="circle"
+          intensity={1.15}
+          color="#828fb8"
+          position={[0, 2.8, 18]}
+          rotation={[0, Math.PI, 0]}
+          scale={[30, 14, 1]}
+        />
         {/* Subtle warm amber-magenta ground bounce */}
         <Lightformer
           form="circle"
@@ -174,12 +183,12 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         color="#c2c6ff"
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
+        shadow-camera-left={-28}
+        shadow-camera-right={28}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-18}
         shadow-camera-near={1}
-        shadow-camera-far={65}
+        shadow-camera-far={72}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-radius={3}
