@@ -132,13 +132,15 @@ export const skylineWindowFragmentShader = /* glsl */ `
     float ndlRim = max(dot(N, rimDir), 0.0) * (1.0 - uStorm * 0.72);
     float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
 
-    // Shared Neo Delhi 2099 twilight reflection sky (purple-indigo zenith + burning orange horizon)
+    // Shared Blade Runner 2049 sky reflection (deep navy-purple zenith -> muted magenta mid -> warm orange horizon)
     vec3 reflDir = reflect(-V, N);
     float rH = clamp(reflDir.y * 0.85 + 0.28, 0.0, 1.0);
-    vec3 skyHorizon = mix(vec3(0.46, 0.18, 0.085), vec3(0.06, 0.08, 0.14), uStorm * 0.84 + uDrizzle * 0.34);
-    vec3 skyZenith = mix(vec3(0.042, 0.032, 0.118), vec3(0.012, 0.018, 0.042), uStorm * 0.82);
-    vec3 envRefl = mix(skyHorizon, skyZenith, smoothstep(0.0, 0.58, rH));
-    envRefl += vec3(0.52, 0.62, 1.0) * uLightning * 0.82;
+    vec3 skyHorizon = mix(vec3(0.58, 0.22, 0.088), vec3(0.06, 0.07, 0.13), uStorm * 0.84 + uDrizzle * 0.34);
+    vec3 skyMidRefl = mix(vec3(0.22, 0.068, 0.165), vec3(0.028, 0.022, 0.056), uStorm * 0.82);
+    vec3 skyZenith = mix(vec3(0.036, 0.026, 0.115), vec3(0.010, 0.016, 0.038), uStorm * 0.82);
+    vec3 envRefl = mix(skyHorizon, skyMidRefl, smoothstep(0.0, 0.34, rH));
+    envRefl = mix(envRefl, skyZenith, smoothstep(0.32, 0.72, rH));
+    envRefl += vec3(0.52, 0.56, 1.0) * uLightning * 0.82;
 
     // Subtle city-window specular twinkle reflected across glossy glass facades
     float twinkleSeed = hash21(floor(vec2(reflDir.x * 22.0, reflDir.y * 34.0)) + floor(vSeed * 29.0));
@@ -276,13 +278,15 @@ export const skylineWindowFragmentShader = /* glsl */ `
       col += stripCol * hasCrownStrip * 0.85;
     }
 
-    // Height-based exponential atmospheric perspective blending smoothly into deep twilight purple-indigo & warm horizon
+    // Height-based exponential atmospheric perspective blending smoothly into BR2049 dusk sky (deep navy-purple / muted magenta / warm orange)
     float dist = length(cameraPosition - vWorldPos);
-    float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.038);
-    float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.76 + 0.54 * heightFactor), 2.0));
-    vec3 upperFogTint = mix(uFogColor, vec3(0.056, 0.042, 0.118), 0.56 * (1.0 - uStorm * 0.72));
-    vec3 horizFogTint = mix(uFogColor, vec3(0.145, 0.072, 0.098), 0.44 * (1.0 - uStorm * 0.8));
-    vec3 aerialColor = mix(horizFogTint, upperFogTint, clamp(1.0 - heightFactor, 0.0, 1.0));
+    float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.036);
+    float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.76 + 0.56 * heightFactor), 2.0));
+    vec3 upperFogTint = mix(uFogColor, vec3(0.068, 0.034, 0.125), 0.62 * (1.0 - uStorm * 0.72));
+    vec3 midFogTint = mix(uFogColor, vec3(0.185, 0.062, 0.138), 0.52 * (1.0 - uStorm * 0.76));
+    vec3 horizFogTint = mix(uFogColor, vec3(0.245, 0.095, 0.088), 0.48 * (1.0 - uStorm * 0.8));
+    vec3 aerialColor = mix(horizFogTint, midFogTint, smoothstep(0.0, 0.55, 1.0 - heightFactor));
+    aerialColor = mix(aerialColor, upperFogTint, smoothstep(0.45, 1.0, 1.0 - heightFactor));
     col = mix(col, aerialColor, clamp(fogAmount, 0.0, 0.96));
 
     gl_FragColor = vec4(col, 1.0);

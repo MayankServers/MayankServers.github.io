@@ -800,14 +800,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       {/* Redesigned Japanese-inspired aerodynamic Neo Delhi 2099 bullet metro & viaduct */}
       <MetroTrain position={[0, 1.4, -27]} />
 
-      {/* Subtle depth-based atmospheric haze layers tinted purple-indigo & dusk orange */}
+      {/* Subtle depth-based Blade Runner 2049 atmospheric haze layers (deep navy-purple -> muted magenta -> warm orange) */}
       <mesh position={[0, 3.8, -16.5]}>
         <planeGeometry args={[96, 18]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0d1424' : weather === 'drizzle' ? '#161b30' : '#231a34'}
+          color={weather === 'storm' ? '#0b1020' : weather === 'drizzle' ? '#18142e' : '#2a1636'}
           transparent
-          opacity={weather === 'storm' ? 0.22 : 0.14}
+          opacity={weather === 'storm' ? 0.22 : 0.16}
           depthWrite={false}
           fog={false}
         />
@@ -816,9 +816,9 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         <planeGeometry args={[132, 26]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0c1220' : weather === 'drizzle' ? '#1b1d34' : '#3d243b'}
+          color={weather === 'storm' ? '#0a0f1d' : weather === 'drizzle' ? '#241834' : '#52223d'}
           transparent
-          opacity={weather === 'storm' ? 0.28 : 0.20}
+          opacity={weather === 'storm' ? 0.28 : 0.24}
           depthWrite={false}
           fog={false}
         />
@@ -827,9 +827,9 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         <planeGeometry args={[172, 36]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#090e1a' : '#582e36'}
+          color={weather === 'storm' ? '#080c18' : weather === 'drizzle' ? '#2e1d30' : '#7a342c'}
           transparent
-          opacity={weather === 'storm' ? 0.34 : 0.26}
+          opacity={weather === 'storm' ? 0.34 : 0.30}
           depthWrite={false}
           fog={false}
         />
