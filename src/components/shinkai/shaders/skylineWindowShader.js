@@ -176,45 +176,54 @@ export const skylineWindowFragmentShader = /* glsl */ `
       col = louverCol * (0.52 + ndlMoon * vec3(0.52, 0.7, 1.0) * 1.15 + ndlRim * vec3(0.9, 0.44, 0.28) * 0.45);
       col += streetGlowCol * streetBounce * 0.06;
     } else if (vPartType > 0.5 && vPartType < 1.5) {
-      // PartType 1: Brushed anodized aluminum / brutalist precast concrete columns, podium & parapets
-      float grain = hash21(floor(vec2(worldU * 5.0, worldV * 5.0)) + floor(vSeed * 17.0));
+      // PartType 1: Weathered brutalist precast concrete / brushed aluminum columns, balconies, pipes & parapets
+      float grain = hash21(floor(vec2(worldU * 6.0, worldV * 6.0)) + floor(vSeed * 17.0));
+      float macroWear = hash21(floor(vec2(worldU * 0.8, worldV * 0.4)) + floor(vSeed * 31.0));
+      // Subtle vertical rain-streak dirt & oxidized rust bleeding under panel ledges
+      float streakCol = hash21(vec2(floor(worldU * 2.8), floor(vSeed * 43.0)));
+      float rainStreak = smoothstep(0.68, 0.94, streakCol) * (1.0 - fract(worldV * 0.52));
       float panelSeam = step(0.95, fract(worldU * 0.48)) + step(0.94, fract(worldV * 0.52));
-      vec3 baseTone = mix(vec3(0.048, 0.060, 0.084), vec3(0.068, 0.078, 0.102), fract(vSeed * 5.3));
-      baseTone *= (0.86 + grain * 0.22) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.35);
+
+      vec3 concreteTone = mix(vec3(0.044, 0.052, 0.072), vec3(0.074, 0.078, 0.098), fract(vSeed * 5.3));
+      vec3 rustTint = vec3(0.11, 0.052, 0.032);
+      vec3 baseTone = mix(concreteTone, rustTint, rainStreak * step(0.75, macroWear) * 0.42);
+      baseTone *= (0.82 + grain * 0.24 - rainStreak * 0.16) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.36);
 
       // Subtle architectural podium storefront warmth near street level
-      float isLobby = step(vLocalPos.y, 0.055) * step(0.32, fract(worldU * 0.55)) * step(0.28, fract(worldV * 1.1)) * step(0.45, vSeed);
-      vec3 litMetal = baseTone * (0.42 + ndlMoon * vec3(0.58, 0.76, 1.05) * 1.25 + ndlRim * vec3(0.95, 0.48, 0.30) * 0.55);
-      litMetal += envRefl * (0.06 + fresnel * 0.18);
-      litMetal += vec3(0.95, 0.62, 0.32) * isLobby * 0.34;
+      float isLobby = step(vLocalPos.y, 0.055) * step(0.32, fract(worldU * 0.55)) * step(0.28, fract(worldV * 1.1)) * step(0.42, vSeed);
+      vec3 litMetal = baseTone * (0.42 + ndlMoon * vec3(0.58, 0.72, 1.05) * 1.25 + ndlRim * vec3(0.96, 0.48, 0.28) * 0.58);
+      litMetal += envRefl * (0.05 + fresnel * 0.17);
+      litMetal += vec3(0.95, 0.62, 0.32) * isLobby * 0.32;
       litMetal += streetGlowCol * streetBounce * 0.16;
       col = litMetal;
     } else {
       // PartType 0 (Curtain-Wall Shaft) & PartType 3 (Crown Glass / Skybridge Glazing)
       bool isAccentTier = vPartType > 2.5;
+      float camDist = length(cameraPosition - vWorldPos);
 
-      // Distinct architectural mullions: vertical anodized aluminum fins & horizontal slab spandrels
+      // Distinct architectural mullions: vertical anodized aluminum fins, heavy pilasters & recessed sill frames
       float vMullion = step(cellUv.x, 0.095) + step(0.905, cellUv.x);
       float hSpandrel = step(cellUv.y, 0.22) + step(0.94, cellUv.y);
-      // Every 4th bay gets a heavier structural column pilaster
       float isHeavyCol = step(3.0, mod(cellId.x, 4.0)) * step(cellUv.x, 0.16);
       float frameMask = clamp(vMullion + hSpandrel + isHeavyCol, 0.0, 1.0);
+      // Inner recessed window bezel AO ring for crisp frame depth
+      float bezelShadow = smoothstep(0.095, 0.135, cellUv.x) * smoothstep(0.905, 0.865, cellUv.x)
+                        * smoothstep(0.22, 0.265, cellUv.y) * smoothstep(0.94, 0.895, cellUv.y);
 
-      // Dark brushed aluminum / concrete structural frame
-      float colTone = 0.042 + 0.025 * fract(vSeed * 9.7);
-      vec3 frameBase = vec3(colTone, colTone * 1.18, colTone * 1.48);
-      vec3 frameCol = frameBase * (0.45 + ndlMoon * vec3(0.62, 0.8, 1.1) * 1.2 + ndlRim * vec3(0.96, 0.46, 0.28) * 0.5);
-      frameCol += envRefl * 0.09;
+      float colTone = 0.042 + 0.024 * fract(vSeed * 9.7);
+      vec3 frameBase = vec3(colTone, colTone * 1.15, colTone * 1.44);
+      vec3 frameCol = frameBase * (0.45 + ndlMoon * vec3(0.62, 0.78, 1.1) * 1.2 + ndlRim * vec3(0.96, 0.46, 0.28) * 0.52);
+      frameCol += envRefl * 0.08;
       frameCol += streetGlowCol * streetBounce * 0.11;
 
       // Dark tinted reflective curtain-wall glass (roughness 0.12, metalness 0.85)
-      vec3 glassTint = mix(vec3(0.025, 0.048, 0.088), vec3(0.018, 0.036, 0.068), fract(vSeed * 3.1));
+      vec3 glassTint = mix(vec3(0.024, 0.046, 0.084), vec3(0.018, 0.034, 0.064), fract(vSeed * 3.1));
       float specMoon = ggxSpec(N, V, moonDir, 0.12);
       float specRim = ggxSpec(N, V, rimDir, 0.16) * (1.0 - uStorm * 0.72);
-      float glassFresnel = 0.14 + 0.78 * fresnel; // strong metallic-tinted curtain-wall reflectance
+      float glassFresnel = 0.14 + 0.78 * fresnel;
       vec3 glassRefl = glassTint * 0.35 + envRefl * (0.62 + 0.55 * glassFresnel)
-                     + vec3(0.68, 0.84, 1.05) * specMoon * 0.48
-                     + vec3(1.0, 0.58, 0.34) * specRim * 0.26;
+                     + vec3(0.68, 0.82, 1.05) * specMoon * 0.48
+                     + vec3(1.0, 0.56, 0.32) * specRim * 0.28;
       glassRefl += streetGlowCol * streetBounce * 0.09;
 
       // Organic, irregular office lighting clustered by floor bands and 3-bay suites
@@ -223,59 +232,58 @@ export const skylineWindowFragmentShader = /* glsl */ `
       float suiteRnd = hash21(vec2(suiteGroup, cellId.y * 1.37 + floor(vSeed * 61.0)));
       float bayRnd = hash21(cellId + floor(vSeed * 31.0));
 
-      // Whole floor occupancy + suite clustering (no uniform dot grid!)
       float floorActive = smoothstep(0.24, 0.46, floorBand);
       float suiteActive = step(0.42 - floorActive * 0.22, suiteRnd);
       float bayActive = step(0.22, bayRnd);
       float occupied = floorActive * suiteActive * bayActive;
       if (isAccentTier) {
-        occupied = max(occupied, 0.55 * step(0.32, suiteRnd));
+        occupied = max(occupied, 0.52 * step(0.34, suiteRnd));
       }
 
-      // Gentle occasional late-night office switching
       float switchOff = step(0.955, bayRnd) * step(0.75, sin(uTime * 0.65 + bayRnd * 48.0));
       occupied *= (1.0 - switchOff * 0.72);
 
-      // Realistic color temperatures: warm tungsten (2700-3200K), cool fluorescent (4500-5500K), rare cyan/amber accents
+      // Realistic color temperatures: warm tungsten (2700-3200K), cool fluorescent (4500-5500K), rare muted cyan/amber accents
       float tempRoll = clamp(hash21(vec2(suiteGroup, cellId.y + 4.9)) + (vColorTemp - 0.5) * 0.68, 0.0, 1.0);
       vec3 lampCol;
-      if (tempRoll < 0.36) {
-        lampCol = vec3(1.0, 0.74, 0.44); // 2700K-3000K warm tungsten
-      } else if (tempRoll < 0.58) {
-        lampCol = vec3(1.0, 0.85, 0.62); // 3200K soft warm white
-      } else if (tempRoll < 0.90) {
-        lampCol = vec3(0.78, 0.89, 1.0); // 4500K-5500K cool office fluorescent
-      } else if (tempRoll < 0.96) {
-        lampCol = vec3(0.38, 0.84, 1.0); // subtle cyan tech floor
+      if (tempRoll < 0.38) {
+        lampCol = vec3(1.0, 0.74, 0.44);
+      } else if (tempRoll < 0.60) {
+        lampCol = vec3(1.0, 0.85, 0.62);
+      } else if (tempRoll < 0.91) {
+        lampCol = vec3(0.78, 0.89, 1.0);
+      } else if (tempRoll < 0.965) {
+        lampCol = vec3(0.40, 0.82, 0.98);
       } else {
-        lampCol = vec3(1.0, 0.56, 0.34); // subtle amber accent suite
+        lampCol = vec3(1.0, 0.56, 0.34);
       }
 
-      // Calibrated HDR range: most suites sit cleanly below bloom threshold (0.20..0.72),
-      // while select bright office clusters push 0.92..1.25 for crisp selective bloom.
-      float peakCluster = step(0.86, suiteRnd) * step(0.72, floorBand);
-      float litIntensity = occupied * (0.26 + 0.44 * bayRnd + peakCluster * 0.58);
+      float peakCluster = step(0.87, suiteRnd) * step(0.74, floorBand);
+      float litIntensity = occupied * (0.24 + 0.42 * bayRnd + peakCluster * 0.54);
 
-      // Construct tangent space for true 3D interior room parallax ray-casting
-      vec3 worldUp = vec3(0.0, 1.0, 0.0);
-      vec3 T = normalize(cross(worldUp, N));
-      vec3 B = cross(N, T);
-      // Local view ray pointing from camera into the window
-      vec3 inRay = -V;
-      vec3 localRay = vec3(dot(inRay, T), dot(inRay, B), dot(inRay, N));
-      vec2 paneUv = clamp((cellUv - vec2(0.095, 0.22)) / vec2(0.81, 0.72), 0.0, 1.0);
+      vec3 interior = vec3(0.0);
+      if (litIntensity > 0.01) {
+        // Shader LOD: full 3D ray-box interior parallax on foreground/midground (< 62m), lightweight gradient beyond
+        if (camDist < 62.0) {
+          vec3 worldUp = vec3(0.0, 1.0, 0.0);
+          vec3 T = normalize(cross(worldUp, N));
+          vec3 B = cross(N, T);
+          vec3 inRay = -V;
+          vec3 localRay = vec3(dot(inRay, T), dot(inRay, B), dot(inRay, N));
+          vec2 paneUv = clamp((cellUv - vec2(0.095, 0.22)) / vec2(0.81, 0.72), 0.0, 1.0);
+          interior = sampleInteriorRoom(paneUv, localRay, cellId, litIntensity, lampCol);
+        } else {
+          interior = lampCol * litIntensity * (0.42 + 0.35 * cellUv.y);
+        }
+      }
 
-      vec3 interior = litIntensity > 0.01
-        ? sampleInteriorRoom(paneUv, localRay, cellId, litIntensity, lampCol)
-        : vec3(0.0);
-
-      vec3 glassCol = glassRefl * (1.0 - occupied * 0.22) + interior;
+      vec3 glassCol = (glassRefl * (1.0 - occupied * 0.22) + interior) * (0.76 + 0.24 * bezelShadow);
       col = mix(glassCol, frameCol, frameMask);
 
-      // Subtle crown architectural neon accent strip only on select skyscrapers (~28%)
-      float hasCrownStrip = step(0.72, vSeed) * (isAccentTier ? 1.0 : 0.0) * smoothstep(0.84, 0.97, vUv.y);
-      vec3 stripCol = fract(vSeed * 11.3) > 0.45 ? vec3(0.36, 1.18, 1.65) : vec3(1.55, 0.58, 0.32);
-      col += stripCol * hasCrownStrip * 0.85;
+      // Restrained architectural crown accent strip only on select skyscrapers (~18%) to avoid excessive neon
+      float hasCrownStrip = step(0.82, vSeed) * (isAccentTier ? 1.0 : 0.0) * smoothstep(0.84, 0.97, vUv.y);
+      vec3 stripCol = fract(vSeed * 11.3) > 0.45 ? vec3(0.36, 1.08, 1.48) : vec3(1.38, 0.56, 0.30);
+      col += stripCol * hasCrownStrip * 0.78;
     }
 
     // Height-based exponential atmospheric perspective blending smoothly into BR2049 dusk sky (deep navy-purple / muted magenta / warm orange)

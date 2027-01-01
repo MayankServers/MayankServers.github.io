@@ -2,13 +2,19 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { skylineWindowVertexShader, skylineWindowFragmentShader } from './shaders/skylineWindowShader.js'
-import { createSkylineArchetypes, disposeSkylineArchetypes } from './skylineGeometry.js'
+import {
+  createSkylineArchetypes,
+  disposeSkylineArchetypes,
+  createCommTowerGeometry,
+} from './skylineGeometry.js'
 import { createBillboardAtlasTexture, createHelipadTexture } from './textures.js'
 import MetroTrain from './MetroTrain.jsx'
 
-const TOWER_COUNT = 88
-const TRAFFIC_COUNT = 54
-const FLYER_COUNT = 10
+const FG_COUNT = 18     // High-detail foreground megastructures & corporate glass towers
+const MID_COUNT = 76    // Detailed midground skyscrapers across 6 silhouettes
+const BG_COUNT = 68     // Lightweight LOD background monoliths/spires receding into haze
+const TRAFFIC_COUNT = 58
+const FLYER_COUNT = 12
 const BASE_Y = -12
 
 const billboardVert = /* glsl */ `
@@ -31,11 +37,10 @@ const billboardFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
   void main() {
-    // Subtle animated scanline + rolling marquee brightness pulse on distant megacity ads
     vec2 uv = vUv;
     float pulse = 0.90 + 0.10 * sin(uTime * 1.4 + floor(vWorldPos.x * 0.2) * 3.1);
     float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 2.0 - uTime * 0.18) - 0.5));
-    vec3 col = texture2D(uAtlas, uv).rgb * (1.18 + band * 0.28) * pulse;
+    vec3 col = texture2D(uAtlas, uv).rgb * (1.12 + band * 0.24) * pulse;
     float scan = 0.9 + 0.1 * sin(vUv.y * 220.0 + uTime * 3.2);
     col *= scan;
     float dist = length(cameraPosition - vWorldPos);
@@ -45,8 +50,7 @@ const billboardFrag = /* glsl */ `
   }
 `
 
-// Build a single merged BufferGeometry of thin 3D sagging catenary utility cables (1 draw call).
-function buildCatenaryGeometry(spans, segments = 12, radius = 0.025) {
+function buildCatenaryGeometry(spans, segments = 12, radius = 0.026) {
   const positions = []
   const indices = []
   let vertexOffset = 0
@@ -156,15 +160,11 @@ function ArchetypeInstancedMesh({ geometry, instances, uniforms }) {
   )
 }
 
-/**
- * Iconic distant Neo Delhi 2099 Spire Landmark (cyber-lotus crown + tiered tapered shaft).
- * Sits far beyond the midground valley in deep twilight haze for unmistakable silhouette scale.
- */
-function NeoDelhiLandmark({ fogColor }) {
+function NeoDelhiLandmark() {
   const beaconRef = useRef()
-  const ringHdr = useMemo(() => new THREE.Color('#ff8e47').multiplyScalar(1.35), [])
-  const cyanRingHdr = useMemo(() => new THREE.Color('#38d9ff').multiplyScalar(1.25), [])
-  const beaconHdr = useMemo(() => new THREE.Color('#ff2b20').multiplyScalar(2.1), [])
+  const ringHdr = useMemo(() => new THREE.Color('#ff8e47').multiplyScalar(1.32), [])
+  const cyanRingHdr = useMemo(() => new THREE.Color('#38d9ff').multiplyScalar(1.2), [])
+  const beaconHdr = useMemo(() => new THREE.Color('#ff2b20').multiplyScalar(2.05), [])
 
   useFrame((state) => {
     if (beaconRef.current) {
@@ -175,17 +175,14 @@ function NeoDelhiLandmark({ fogColor }) {
 
   return (
     <group position={[-11.5, -14, -68]}>
-      {/* Base monumental pedestal */}
       <mesh position={[0, 6, 0]}>
         <cylinderGeometry args={[4.6, 7.2, 12, 8]} />
         <meshStandardMaterial color="#191b2e" roughness={0.62} metalness={0.58} />
       </mesh>
-      {/* Mid tapered glass needle */}
       <mesh position={[0, 22, 0]}>
         <cylinderGeometry args={[2.1, 4.4, 24, 8]} />
         <meshStandardMaterial color="#162038" roughness={0.22} metalness={0.86} />
       </mesh>
-      {/* Lotus-inspired flared observation crown rings */}
       <mesh position={[0, 32, 0]}>
         <cylinderGeometry args={[4.1, 2.2, 3.6, 12]} />
         <meshStandardMaterial color="#232842" roughness={0.34} metalness={0.82} />
@@ -202,7 +199,6 @@ function NeoDelhiLandmark({ fogColor }) {
         <torusGeometry args={[3.25, 0.1, 8, 24]} />
         <meshBasicMaterial color={cyanRingHdr} toneMapped={false} />
       </mesh>
-      {/* Upper spire mast & red aviation beacon */}
       <mesh position={[0, 44, 0]}>
         <cylinderGeometry args={[0.08, 0.65, 18, 8]} />
         <meshStandardMaterial color="#3c4666" roughness={0.38} metalness={0.84} />
@@ -211,14 +207,14 @@ function NeoDelhiLandmark({ fogColor }) {
         <sphereGeometry args={[0.38, 10, 10]} />
         <meshBasicMaterial color={beaconHdr} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 34, 6]} color={fogColor} intensity={0} />
     </group>
   )
 }
 
-export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165, lightningRef }) {
+export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0168, lightningRef }) {
   const hvacRef = useRef()
   const antennaRef = useRef()
+  const commTowerRef = useRef()
   const beaconRef = useRef()
   const waterTowerRef = useRef()
   const waterCapRef = useRef()
@@ -235,13 +231,12 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
   const tmpBeaconColor = useMemo(() => new THREE.Color(), [])
   const redBeaconBase = useMemo(() => new THREE.Color('#ff261c').multiplyScalar(1.95), [])
   const redBeaconDim = useMemo(() => new THREE.Color('#2d0706'), [])
-  const amberBeaconBase = useMemo(() => new THREE.Color('#ff9d4a').multiplyScalar(1.25), [])
-  const headlightColor = useMemo(() => new THREE.Color('#ffdca0').multiplyScalar(1.45), [])
-  const taillightColor = useMemo(() => new THREE.Color('#ff4936').multiplyScalar(1.55), [])
-  const flyerCyanHdr = useMemo(() => new THREE.Color('#5ce1ff').multiplyScalar(1.35), [])
-  const flyerRedHdr = useMemo(() => new THREE.Color('#ff4a38').multiplyScalar(1.55), [])
+  const amberBeaconBase = useMemo(() => new THREE.Color('#ff9d4a').multiplyScalar(1.22), [])
+  const headlightColor = useMemo(() => new THREE.Color('#ffdca0').multiplyScalar(1.42), [])
+  const taillightColor = useMemo(() => new THREE.Color('#ff4936').multiplyScalar(1.52), [])
+  const flyerCyanHdr = useMemo(() => new THREE.Color('#5ce1ff').multiplyScalar(1.28), [])
+  const flyerRedHdr = useMemo(() => new THREE.Color('#ff4a38').multiplyScalar(1.48), [])
 
-  // Soft vertical atmospheric haze texture separating foreground rooftop, midground, and distant skyline
   const hazeTex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 4
@@ -260,17 +255,19 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
   }, [])
 
   const archetypes = useMemo(() => createSkylineArchetypes(), [])
+  const commTowerGeo = useMemo(() => createCommTowerGeometry(), [])
   const billboardAtlas = useMemo(() => createBillboardAtlasTexture(), [])
   const helipadTex = useMemo(() => createHelipadTexture(), [])
 
   useEffect(() => {
     return () => {
       disposeSkylineArchetypes(archetypes)
+      commTowerGeo.dispose()
       billboardAtlas.dispose()
       helipadTex.dispose()
       hazeTex.dispose()
     }
-  }, [archetypes, billboardAtlas, helipadTex, hazeTex])
+  }, [archetypes, commTowerGeo, billboardAtlas, helipadTex, hazeTex])
 
   const towerUniforms = useMemo(
     () => ({
@@ -296,11 +293,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
     [billboardAtlas]
   )
 
-  // Deterministic architectural skyline grouped into 5 archetypes + physically grounded rooftop silhouettes
+  // Deterministic 3-Layer Megacity Generation (FG: 18 hero | MID: 76 detailed | BG: 68 LOD)
   const {
-    groupedTowers,
+    fgGroups,
+    midGroups,
+    bgGroups,
     hvacList,
     antennaList,
+    commList,
     waterTowerList,
     dishList,
     helipadList,
@@ -308,10 +308,13 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
     billboardOffsets,
     cableGeo,
   } = useMemo(() => {
-    const groups = [[], [], [], [], []]
-    const allTowers = []
+    const fGroups = archetypes.fg.map(() => [])
+    const mGroups = archetypes.mid.map(() => [])
+    const bGroups = archetypes.bg.map(() => [])
+    const linkableTowers = []
     const hvacs = []
     const antennas = []
+    const comms = []
     const waterTowers = []
     const dishes = []
     const helipads = []
@@ -325,105 +328,118 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       return (seed - 1) / 2147483646
     }
 
-    for (let i = 0; i < TOWER_COUNT; i += 1) {
-      const spread = (i / TOWER_COUNT) * Math.PI * 1.18 - Math.PI * 0.59
-      const ring = i % 3
-      const radius = 26 + rand() * 34 + ring * 8.5
-      const x = Math.sin(spread) * radius * 1.24
-      const z = -Math.cos(spread) * radius - 9.5
-      const valley = Math.min(1, Math.abs(spread) / 0.42)
-
-      const archRoll = rand()
-      let archIdx = 0
-      if (archRoll < 0.25) archIdx = 0       // Multi-tiered Setback Skyscraper
-      else if (archRoll < 0.47) archIdx = 1  // Chamfered Glass High-Rise
-      else if (archRoll < 0.66) archIdx = 2  // L-Shaped Brutalist Complex
-      else if (archRoll < 0.82) archIdx = 3  // Twin Towers w/ Skybridge
-      else archIdx = 4                       // Industrial Brutalist Arcology
-
-      const baseW = archIdx === 3 ? 6.0 + rand() * 2.8 : 3.6 + rand() * 4.4
-      const baseD = 3.4 + rand() * 4.2
-      const h = 11.5 + rand() * 14 + valley * (9 + rand() * 20) + (ring === 2 ? 5.5 : 0)
-      const yaw = (rand() - 0.5) * 0.52 + (archIdx === 3 ? Math.atan2(-x, -z) * 0.4 : 0)
-      const towerSeed = rand()
-      const colorTemp = rand()
-
-      const tw = { x, z, w: baseW, h, d: baseD, yaw, seed: towerSeed, colorTemp, archIdx, topY: BASE_Y + h }
-      groups[archIdx].push(tw)
-      allTowers.push(tw)
-
-      const arch = archetypes[archIdx]
-
+    const populateProps = (tw, arch, isForeground) => {
       arch.roofSpots.forEach(([lx, ly, lz, maxScale], spotIdx) => {
         const p = towerLocalToWorld(tw, lx, ly, lz)
-        const sBase = Math.min(baseW, baseD) * maxScale
+        const sBase = Math.min(tw.w, tw.d) * maxScale
         const roll = rand()
-        if (roll < 0.46) {
+        if (roll < 0.48) {
           hvacs.push({
             x: p.x,
-            y: p.y + 0.32,
+            y: p.y + 0.34,
             z: p.z,
-            sx: 0.6 + sBase * 0.9,
-            sy: 0.48 + rand() * 0.45,
-            sz: 0.55 + sBase * 0.8,
-            ry: yaw + (spotIdx % 2) * 1.1,
+            sx: 0.58 + sBase * 0.92,
+            sy: 0.48 + rand() * 0.48,
+            sz: 0.52 + sBase * 0.84,
+            ry: tw.yaw + (spotIdx % 2) * 1.1,
           })
-        } else if (roll < 0.72) {
+        } else if (roll < 0.76) {
           dishes.push({
             x: p.x,
             y: p.y + 0.48,
             z: p.z,
-            s: 0.62 + rand() * 0.45,
-            ry: Math.atan2(-x, -z) + (rand() - 0.5) * 0.6,
+            s: 0.65 + rand() * 0.45,
+            ry: Math.atan2(-tw.x, -tw.z) + (rand() - 0.5) * 0.6,
           })
-        } else if (archIdx !== 3 && h < 31) {
+        } else if (tw.h < 32) {
           waterTowers.push({
             x: p.x,
             y: p.y + 0.82,
             z: p.z,
-            r: 0.48 + rand() * 0.32,
+            r: 0.48 + rand() * 0.34,
           })
         }
       })
 
-      arch.spireSpots.forEach(([lx, ly, lz]) => {
-        const shouldAddSpire = h > 21 || rand() > 0.42
-        if (shouldAddSpire) {
+      arch.commSpots?.forEach(([lx, ly, lz]) => {
+        if (isForeground || rand() > 0.52) {
           const p = towerLocalToWorld(tw, lx, ly, lz)
-          const ah = 2.8 + (h > 28 ? 3.2 : 1.0) + rand() * 3.8
+          const ch = 2.6 + rand() * 3.4
+          comms.push({ x: p.x, y: p.y, z: p.z, h: ch, s: 1.0 + rand() * 0.6, ry: tw.yaw + rand() * 0.5 })
+        }
+      })
+
+      arch.spireSpots.forEach(([lx, ly, lz]) => {
+        if (tw.h > 20 || isForeground || rand() > 0.48) {
+          const p = towerLocalToWorld(tw, lx, ly, lz)
+          const ah = 2.8 + (tw.h > 29 ? 3.4 : 1.0) + rand() * 4.0
           antennas.push({
             x: p.x,
             y: p.y + ah * 0.5,
             z: p.z,
             h: ah,
             top: p.y + ah,
-            isTall: p.y + ah > 13.5,
+            isTall: p.y + ah > 13.0,
           })
         }
       })
 
-      if (arch.helipadSpots.length > 0 && rand() > 0.58 && radius < 62 && baseW > 4.2) {
+      if (arch.helipadSpots.length > 0 && rand() > 0.56 && tw.w > 4.2) {
         const [lx, ly, lz, rad] = arch.helipadSpots[0]
         const p = towerLocalToWorld(tw, lx, ly, lz)
-        const hr = Math.min(baseW, baseD) * rad
-        helipads.push({
-          x: p.x,
-          y: p.y + 0.04,
-          z: p.z,
-          r: hr,
-          ry: yaw,
-        })
+        helipads.push({ x: p.x, y: p.y + 0.04, z: p.z, r: Math.min(tw.w, tw.d) * rad, ry: tw.yaw })
       }
+    }
 
-      if (rand() > 0.64 && radius < 56 && h < 30) {
-        const bw = 2.3 + rand() * 1.8
-        const bh = bw * 0.58
-        const byaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.28
-        const tile = Math.floor(rand() * 4)
+    // --- LAYER 1: FOREGROUND HIGH-DETAIL ARCHITECTURE (flanking rooftop, keeping center sunset open) ---
+    for (let i = 0; i < FG_COUNT; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1
+      const spread = (0.19 + (Math.floor(i / 2) / (FG_COUNT / 2)) * 0.48) * Math.PI * 0.92 * side
+      const radius = 21 + rand() * 10
+      const x = Math.sin(spread) * radius * 1.18
+      const z = -Math.cos(spread) * radius - 10.5
+      // Skip anything dead-center behind hero title/sunset spire gap
+      if (Math.abs(x) < 10.5 && z > -29) continue
+
+      const archIdx = i % archetypes.fg.length
+      const w = 4.2 + rand() * 3.8
+      const d = 3.8 + rand() * 3.4
+      const h = 15 + rand() * 16 + (Math.abs(spread) > 0.6 ? 6 : 0)
+      const tw = { x, z, w, h, d, yaw: (rand() - 0.5) * 0.42, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
+      fGroups[archIdx].push(tw)
+      linkableTowers.push(tw)
+      populateProps(tw, archetypes.fg[archIdx], true)
+    }
+
+    // --- LAYER 2: MIDGROUND DETAILED SKYSCRAPERS WITH ADVERTISEMENTS & ILLUMINATED WINDOWS ---
+    for (let i = 0; i < MID_COUNT; i += 1) {
+      const spread = (i / MID_COUNT) * Math.PI * 1.24 - Math.PI * 0.62
+      const ring = i % 3
+      const radius = 31 + rand() * 25 + ring * 7.5
+      const x = Math.sin(spread) * radius * 1.26
+      const z = -Math.cos(spread) * radius - 11.5
+      const valley = Math.min(1, Math.abs(spread) / 0.40)
+
+      const archIdx = Math.floor(rand() * archetypes.mid.length)
+      const w = archIdx === 3 ? 6.2 + rand() * 3.0 : 3.8 + rand() * 4.6
+      const d = 3.4 + rand() * 4.2
+      const h = 12 + rand() * 15 + valley * (10 + rand() * 22) + (ring === 2 ? 5.5 : 0)
+      const yaw = (rand() - 0.5) * 0.48 + (archIdx === 3 ? Math.atan2(-x, -z) * 0.35 : 0)
+      const tw = { x, z, w, h, d, yaw, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
+      mGroups[archIdx].push(tw)
+      linkableTowers.push(tw)
+      populateProps(tw, archetypes.mid[archIdx], false)
+
+      // Distant glowing animated advertisements anchored cleanly onto midground towers
+      if (rand() > 0.62 && radius < 56 && h < 32) {
+        const bw = 2.4 + rand() * 1.8
+        const bh = bw * 0.56
+        const byaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.26
+        const tile = billboards.length % 4
         billboards.push({
-          x: x + Math.sin(byaw) * (baseD * 0.36),
+          x: x + Math.sin(byaw) * (d * 0.38),
           y: tw.topY + bh * 0.52 + 0.1,
-          z: z + Math.cos(byaw) * (baseD * 0.36),
+          z: z + Math.cos(byaw) * (d * 0.38),
           bw,
           bh,
           yaw: byaw,
@@ -432,17 +448,38 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       }
     }
 
-    for (let i = 0; i < allTowers.length; i += 1) {
-      const a = allTowers[i]
-      for (let j = i + 1; j < allTowers.length; j += 1) {
-        const b = allTowers[j]
+    // --- LAYER 3: BACKGROUND LOW-POLY LOD MEGACITY SILHOUETTES ---
+    for (let i = 0; i < BG_COUNT; i += 1) {
+      const spread = (i / BG_COUNT) * Math.PI * 1.32 - Math.PI * 0.66
+      const radius = 58 + rand() * 34 + (i % 2) * 10
+      const x = Math.sin(spread) * radius * 1.35
+      const z = -Math.cos(spread) * radius - 14
+      const valley = Math.min(1, Math.abs(spread) / 0.38)
+
+      const archIdx = i % archetypes.bg.length
+      const w = 5.4 + rand() * 6.5
+      const d = 5.0 + rand() * 5.8
+      const h = 18 + rand() * 18 + valley * (14 + rand() * 24)
+      const tw = { x, z, w, h, d, yaw: (rand() - 0.5) * 0.4, seed: rand(), colorTemp: rand(), topY: BASE_Y + h }
+      bGroups[archIdx].push(tw)
+
+      // Occasional distant peak red beacon for depth scale
+      if (rand() > 0.68) {
+        const ah = 4 + rand() * 6
+        antennas.push({ x, y: tw.topY + ah * 0.5, z, h: ah, top: tw.topY + ah, isTall: true })
+      }
+    }
+
+    // Sagging catenary utility cables linking foreground & midground towers
+    for (let i = 0; i < linkableTowers.length; i += 1) {
+      const a = linkableTowers[i]
+      for (let j = i + 1; j < linkableTowers.length; j += 1) {
+        const b = linkableTowers[j]
         const dist = Math.hypot(a.x - b.x, a.z - b.z)
-        if (dist > 7 && dist < 14 && Math.abs(a.topY - b.topY) < 7 && spans.length < 32) {
-          const ya = a.topY - 1.2 - rand() * 2.2
-          const yb = b.topY - 1.2 - rand() * 2.2
+        if (dist > 7 && dist < 13.5 && Math.abs(a.topY - b.topY) < 7 && spans.length < 42) {
           spans.push([
-            [a.x, ya, a.z],
-            [b.x, yb, b.z],
+            [a.x, a.topY - 1.2 - rand() * 2.2, a.z],
+            [b.x, b.topY - 1.2 - rand() * 2.2, b.z],
             0.7 + dist * 0.08,
           ])
         }
@@ -450,9 +487,12 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
     }
 
     return {
-      groupedTowers: groups,
+      fgGroups: fGroups,
+      midGroups: mGroups,
+      bgGroups: bGroups,
       hvacList: hvacs,
       antennaList: antennas,
+      commList: comms,
       waterTowerList: waterTowers,
       dishList: dishes,
       helipadList: helipads,
@@ -475,7 +515,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       const dir = idx % 2 === 0 ? 1 : -1
       const y = tiers[idx % tiers.length] + (rand() - 0.5) * 0.45
       return {
-        x: (rand() - 0.5) * 116,
+        x: (rand() - 0.5) * 118,
         y,
         z: -24 - (idx % 4) * 3.8 - rand() * 2.5,
         speed: (1.35 + rand() * 2.1) * dir,
@@ -485,15 +525,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
     })
   }, [])
 
-  // Restrained distant flying vehicles (spinners) cruising high aerial lanes
   const flyerData = useMemo(
     () =>
       Array.from({ length: FLYER_COUNT }, (_, i) => {
         const dir = i % 2 === 0 ? 1 : -1
         return {
-          x: -55 + (i / FLYER_COUNT) * 110,
-          baseY: 7.5 + (i % 4) * 2.8,
-          z: -26 - (i % 3) * 10,
+          x: -58 + (i / FLYER_COUNT) * 116,
+          baseY: 7.5 + (i % 4) * 3.0,
+          z: -26 - (i % 3) * 11,
           speed: (3.2 + (i % 3) * 1.1) * dir,
           phase: i * 1.7,
           dir,
@@ -512,6 +551,17 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         hvacRef.current.setMatrixAt(i, dummy.matrix)
       })
       hvacRef.current.instanceMatrix.needsUpdate = true
+    }
+
+    if (commTowerRef.current && commList.length > 0) {
+      commList.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z)
+        dummy.rotation.set(0, c.ry, 0)
+        dummy.scale.set(c.s, c.h, c.s)
+        dummy.updateMatrix()
+        commTowerRef.current.setMatrixAt(i, dummy.matrix)
+      })
+      commTowerRef.current.instanceMatrix.needsUpdate = true
     }
 
     if (antennaRef.current && beaconRef.current && antennaList.length > 0) {
@@ -601,6 +651,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
     }
   }, [
     hvacList,
+    commList,
     antennaList,
     waterTowerList,
     dishList,
@@ -671,8 +722,8 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       for (let i = 0; i < TRAFFIC_COUNT; i += 1) {
         const car = trafficData[i]
         car.x += car.speed * dt
-        if (car.x > 60) car.x = -60
-        if (car.x < -60) car.x = 60
+        if (car.x > 62) car.x = -62
+        if (car.x < -62) car.x = 62
         dummy.position.set(car.x, car.y, car.z)
         dummy.rotation.set(0, 0, 0)
         dummy.scale.set(car.len, 0.06, 0.06)
@@ -682,13 +733,12 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
       trafficRef.current.instanceMatrix.needsUpdate = true
     }
 
-    // Smooth cruising distant aerial vehicles (spinners)
     if (flyersRef.current) {
       for (let i = 0; i < FLYER_COUNT; i += 1) {
         const f = flyerData[i]
         f.x += f.speed * dt
-        if (f.x > 64) f.x = -64
-        if (f.x < -64) f.x = 64
+        if (f.x > 66) f.x = -66
+        if (f.x < -66) f.x = 66
         const y = f.baseY + Math.sin(t * 0.6 + f.phase) * 0.45
         dummy.position.set(f.x, y, f.z)
         dummy.rotation.set(0, 0, Math.sin(t * 0.6 + f.phase) * 0.05 * f.dir)
@@ -703,19 +753,39 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
   return (
     <group>
       {/* Distant Neo Delhi 2099 cyber-lotus spire monument */}
-      <NeoDelhiLandmark fogColor={fogColor} />
+      <NeoDelhiLandmark />
 
-      {/* 5 instanced architectural skyscraper archetypes (5 draw calls total!) */}
-      {archetypes.map((arch, idx) => (
+      {/* LAYER 1: Foreground high-detail megastructures & corporate glass towers (2 draw calls) */}
+      {archetypes.fg.map((arch, idx) => (
         <ArchetypeInstancedMesh
-          key={idx}
+          key={`fg-${idx}`}
           geometry={arch.geometry}
-          instances={groupedTowers[idx]}
+          instances={fgGroups[idx]}
           uniforms={towerUniforms}
         />
       ))}
 
-      {/* Instanced rooftop HVAC penthouses */}
+      {/* LAYER 2: Midground detailed skyscrapers across 6 silhouettes (6 draw calls) */}
+      {archetypes.mid.map((arch, idx) => (
+        <ArchetypeInstancedMesh
+          key={`mid-${idx}`}
+          geometry={arch.geometry}
+          instances={midGroups[idx]}
+          uniforms={towerUniforms}
+        />
+      ))}
+
+      {/* LAYER 3: Background low-poly LOD monoliths & spires dissolving in atmospheric haze (2 draw calls) */}
+      {archetypes.bg.map((arch, idx) => (
+        <ArchetypeInstancedMesh
+          key={`bg-${idx}`}
+          geometry={arch.geometry}
+          instances={bgGroups[idx]}
+          uniforms={towerUniforms}
+        />
+      ))}
+
+      {/* Instanced rooftop HVAC ventilation penthouses */}
       {hvacList.length > 0 && (
         <instancedMesh ref={hvacRef} args={[null, null, hvacList.length]} frustumCulled={false}>
           <boxGeometry args={[1, 1, 1]} />
@@ -723,7 +793,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         </instancedMesh>
       )}
 
-      {/* Instanced tapered spire antennas + slow-blinking red aviation warning beacons */}
+      {/* Instanced 4-leg lattice rooftop communication towers */}
+      {commList.length > 0 && (
+        <instancedMesh ref={commTowerRef} args={[commTowerGeo, null, commList.length]} frustumCulled={false}>
+          <meshStandardMaterial color="#344156" roughness={0.44} metalness={0.82} />
+        </instancedMesh>
+      )}
+
+      {/* Instanced tapered spire antennas + slow-blinking red aviation beacons */}
       {antennaList.length > 0 && (
         <>
           <instancedMesh ref={antennaRef} args={[null, null, antennaList.length]} frustumCulled={false}>
@@ -737,7 +814,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         </>
       )}
 
-      {/* Instanced rooftop parabolic communication dishes */}
+      {/* Instanced parabolic communication dishes */}
       {dishList.length > 0 && (
         <instancedMesh ref={dishRef} args={[null, null, dishList.length]} frustumCulled={false}>
           <sphereGeometry args={[0.72, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.4]} />
@@ -759,7 +836,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         </>
       )}
 
-      {/* Instanced rooftop helipad pads with H markings & subtle amber perimeter ring */}
+      {/* Instanced rooftop helipad pads */}
       {helipadList.length > 0 && (
         <>
           <instancedMesh ref={helipadRef} args={[null, null, helipadList.length]} frustumCulled={false}>
@@ -792,15 +869,15 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         </>
       )}
 
-      {/* Merged sagging catenary utility cables strung across the skyline */}
+      {/* Merged sagging catenary utility cables linking foreground & midground towers */}
       <mesh geometry={cableGeo}>
         <meshBasicMaterial color="#0b111b" />
       </mesh>
 
-      {/* Redesigned Japanese-inspired aerodynamic Neo Delhi 2099 bullet metro & viaduct */}
+      {/* Aerodynamic Neo Delhi 2099 bullet metro & viaduct */}
       <MetroTrain position={[0, 1.4, -27]} />
 
-      {/* Subtle depth-based Blade Runner 2049 atmospheric haze layers (deep navy-purple -> muted magenta -> warm orange) */}
+      {/* Subtle depth-based Blade Runner 2049 atmospheric haze layers */}
       <mesh position={[0, 3.8, -16.5]}>
         <planeGeometry args={[96, 18]} />
         <meshBasicMaterial
@@ -835,13 +912,11 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165
         />
       </mesh>
 
-      {/* Slow-moving distant city traffic light trails */}
+      {/* Distant traffic light trails & cruising aerial spinners */}
       <instancedMesh ref={trafficRef} args={[null, null, TRAFFIC_COUNT]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-
-      {/* Distant cruising aerial vehicles (spinners) */}
       <instancedMesh ref={flyersRef} args={[null, null, FLYER_COUNT]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial toneMapped={false} />

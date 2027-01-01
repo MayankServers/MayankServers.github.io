@@ -617,10 +617,10 @@ export function createBillboardAtlasTexture() {
   const ctx = c.getContext('2d')
 
   const cells = [
-    { x: 0, y: 0, bg: '#0c1626', accent: '#67d5ff', sub: '#ffd180', title: 'SYNC // 24', label: 'EDGE NETWORK' },
-    { x: 256, y: 0, bg: '#161124', accent: '#ff7a59', sub: '#ffd180', title: 'NOCTURNE', label: 'RAMEN · OPEN' },
-    { x: 0, y: 256, bg: '#0a1c24', accent: '#5eead4', sub: '#67d5ff', title: 'OPTIC LAB', label: 'CLOUD SYSTEMS' },
-    { x: 256, y: 256, bg: '#1a1521', accent: '#ffd180', sub: '#ff7a59', title: 'DEL // 28N', label: 'NIGHT RADIO' },
+    { x: 0, y: 0, bg: '#0b1322', accent: '#58c4e8', sub: '#e8a862', title: 'DELHI // 99', label: 'TRANSIT GRID' },
+    { x: 256, y: 0, bg: '#181020', accent: '#d97252', sub: '#ffd180', title: 'KUSANAGI', label: 'CYBERNETICS' },
+    { x: 0, y: 256, bg: '#0c1820', accent: '#5eead4', sub: '#67d5ff', title: 'NEURAL LAB', label: 'CLOUD INFRA' },
+    { x: 256, y: 256, bg: '#161124', accent: '#e8b66e', sub: '#c46482', title: 'SECTOR 07', label: 'METRO RADIO' },
   ]
 
   cells.forEach(({ x, y, bg, accent, sub, title, label }) => {
