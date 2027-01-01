@@ -69,22 +69,20 @@ function heightCanvasToNormalCanvas(heightCanvas, strength = 2.0) {
 }
 
 /**
- * Detailed procedural PBR tar-and-gravel rooftop membrane:
- * - Layered bitumen base with rolled felt overlap seams and hot-tar patch repairs
- * - Multi-tone crushed gravel ballast aggregate (~18k micro pebbles) with crisp Sobel normals
- * - Roughness map calibrated to material.roughness = 1.0:
- *   coarse gravel ≈ rgb(215–238) -> 0.84–0.93 roughness,
- *   damp tar seams ≈ rgb(118–148) -> 0.46–0.58 roughness,
- *   rain puddles ≈ rgb(10–18) -> 0.04–0.07 roughness for crisp neon & vending reflections.
+ * Non-repeating 1024x1024 industrial rooftop PBR membrane (albedo, normal, roughness, aoMap):
+ * - Eliminates tiling repetition across the 46x26 rooftop deck (repeat: [1, 1]).
+ * - Blends weathered concrete slabs, dark bitumen felt sheets, asphalt patches, cracks, dirt/AO staining,
+ *   and calm irregular rain puddles (~22% coverage, roughness 0.05 inside puddles vs 0.84–0.94 dry roof).
  */
 export function createRooftopConcreteMaps() {
-  const size = 512
+  const size = 1024
   const rand = makeRng(104729)
 
   const colorC = document.createElement('canvas')
   const bumpC = document.createElement('canvas')
   const roughC = document.createElement('canvas')
-  ;[colorC, bumpC, roughC].forEach((c) => {
+  const aoC = document.createElement('canvas')
+  ;[colorC, bumpC, roughC, aoC].forEach((c) => {
     c.width = size
     c.height = size
   })
@@ -92,201 +90,194 @@ export function createRooftopConcreteMaps() {
   const cctx = colorC.getContext('2d')
   const bctx = bumpC.getContext('2d')
   const rctx = roughC.getContext('2d')
+  const actx = aoC.getContext('2d')
 
-  // Deep tar-bitumen base
-  cctx.fillStyle = '#151b26'
+  // Matte weathered slate-charcoal concrete/asphalt base (roughness ~0.86)
+  cctx.fillStyle = '#202632'
   cctx.fillRect(0, 0, size, size)
-  bctx.fillStyle = 'rgb(118,118,118)'
+  bctx.fillStyle = 'rgb(128,128,128)'
   bctx.fillRect(0, 0, size, size)
-  // Base damp tar-gravel roughness ≈ 0.82
-  rctx.fillStyle = 'rgb(210,210,210)'
+  rctx.fillStyle = 'rgb(220,220,220)'
   rctx.fillRect(0, 0, size, size)
+  actx.fillStyle = 'rgb(242,242,242)'
+  actx.fillRect(0, 0, size, size)
 
-  // Rolled bitumen membrane sheets (subtle horizontal lap seams)
-  const sheetH = 128
-  for (let y = 0; y < size; y += sheetH) {
-    const shade = (rand() - 0.5) * 10
-    cctx.fillStyle = `rgba(${26 + shade},${33 + shade},${45 + shade},0.48)`
-    cctx.fillRect(0, y, size, sheetH - 4)
+  // Rolled bitumen roofing felt zones on upper/back half for multi-material realism
+  for (let y = 0; y < size; y += 168) {
+    const shade = Math.floor((rand() - 0.5) * 8)
+    cctx.fillStyle = `rgba(${28 + shade},${33 + shade},${44 + shade},0.42)`
+    cctx.fillRect(0, y, size, 162)
 
-    // Raised tarred lap-seam bead
-    const sg = cctx.createLinearGradient(0, y + sheetH - 6, 0, y + sheetH + 2)
-    sg.addColorStop(0, 'rgba(6,8,14,0.85)')
-    sg.addColorStop(0.5, 'rgba(18,22,32,0.92)')
-    sg.addColorStop(1, 'rgba(65,78,98,0.2)')
-    cctx.fillStyle = sg
-    cctx.fillRect(0, y + sheetH - 6, size, 8)
-
-    bctx.fillStyle = 'rgb(162,162,162)'
-    bctx.fillRect(0, y + sheetH - 5, size, 5)
-    bctx.fillStyle = 'rgb(64,64,64)'
-    bctx.fillRect(0, y + sheetH, size, 2)
-
-    // Tarred overlap is glossier than surrounding gravel
-    rctx.fillStyle = 'rgb(96,96,96)'
-    rctx.fillRect(0, y + sheetH - 5, size, 6)
+    // Tarred overlap seam bead
+    cctx.fillStyle = 'rgba(10,12,18,0.68)'
+    cctx.fillRect(0, y + 162, size, 5)
+    bctx.fillStyle = 'rgb(148,148,148)'
+    bctx.fillRect(0, y + 162, size, 4)
+    rctx.fillStyle = 'rgb(148,148,148)'
+    rctx.fillRect(0, y + 162, size, 5)
+    actx.fillStyle = 'rgb(185,185,185)'
+    actx.fillRect(0, y + 162, size, 6)
   }
 
-  // Broad damp oil/moisture & soot weathering patches
-  for (let i = 0; i < 34; i += 1) {
+  // Broad organic weathering clouds, damp stains, dirt accumulation, and asphalt variation
+  for (let i = 0; i < 62; i += 1) {
     const x = rand() * size
     const y = rand() * size
-    const rad = 24 + rand() * 78
-    const dark = rand() > 0.38
-    const cg = cctx.createRadialGradient(x, y, 4, x, y, rad)
-    cg.addColorStop(0, dark ? 'rgba(7,10,16,0.42)' : 'rgba(42,50,64,0.22)')
+    const rad = 60 + rand() * 185
+    const dark = rand() > 0.36
+    const cg = cctx.createRadialGradient(x, y, 8, x, y, rad)
+    cg.addColorStop(0, dark ? 'rgba(12,15,22,0.34)' : 'rgba(54,60,72,0.18)')
     cg.addColorStop(1, 'rgba(0,0,0,0)')
     cctx.fillStyle = cg
     cctx.beginPath()
     cctx.arc(x, y, rad, 0, Math.PI * 2)
     cctx.fill()
 
-    const rg = rctx.createRadialGradient(x, y, 4, x, y, rad)
-    rg.addColorStop(0, dark ? 'rgba(116,116,116,0.52)' : 'rgba(232,232,232,0.34)')
-    rg.addColorStop(1, 'rgba(210,210,210,0)')
+    const rg = rctx.createRadialGradient(x, y, 8, x, y, rad)
+    rg.addColorStop(0, dark ? 'rgba(155,155,155,0.42)' : 'rgba(238,238,238,0.32)')
+    rg.addColorStop(1, 'rgba(220,220,220,0)')
     rctx.fillStyle = rg
     rctx.beginPath()
     rctx.arc(x, y, rad, 0, Math.PI * 2)
     rctx.fill()
+
+    if (dark) {
+      const ag = actx.createRadialGradient(x, y, 10, x, y, rad * 0.9)
+      ag.addColorStop(0, 'rgba(175,175,175,0.32)')
+      ag.addColorStop(1, 'rgba(242,242,242,0)')
+      actx.fillStyle = ag
+      actx.beginPath()
+      actx.arc(x, y, rad * 0.9, 0, Math.PI * 2)
+      actx.fill()
+    }
   }
 
-  // Dense crushed tar-and-gravel ballast aggregate (multi-tone pebbles)
-  const pebbleTones = [
-    [32, 39, 51],
-    [46, 53, 66],
-    [58, 63, 74],
-    [22, 27, 36],
-    [54, 48, 44], // occasional warm basalt/ochre chip
-    [68, 76, 88],
-  ]
-  for (let i = 0; i < 16500; i += 1) {
+  // Subtle fine mineral concrete/gravel grain (calm low-contrast tones — zero speckled noise!)
+  for (let i = 0; i < 24000; i += 1) {
     const x = rand() * size
     const y = rand() * size
-    const rad = 0.8 + rand() * 1.9
-    const tone = pebbleTones[Math.floor(rand() * pebbleTones.length)]
-    const jitter = Math.floor((rand() - 0.5) * 18)
-    const r = Math.max(8, Math.min(125, tone[0] + jitter))
-    const g = Math.max(10, Math.min(130, tone[1] + jitter))
-    const b = Math.max(14, Math.min(142, tone[2] + jitter))
-    cctx.fillStyle = `rgb(${r},${g},${b})`
-    cctx.fillRect(x, y, rad * (0.85 + rand() * 0.65), rad * (0.8 + rand() * 0.6))
+    const s = 1 + rand() * 2.2
+    const delta = Math.floor((rand() - 0.5) * 14)
+    cctx.fillStyle = `rgb(${34 + delta},${40 + delta},${51 + delta})`
+    cctx.fillRect(x, y, s, s)
 
-    const bv = Math.max(24, Math.min(248, 128 + jitter * 2 + Math.floor(rand() * 58)))
+    const bv = Math.max(92, Math.min(168, 128 + delta * 2))
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`
-    bctx.fillRect(x, y, rad, rad)
-
-    const rv = Math.max(170, Math.min(246, 214 + Math.floor((rand() - 0.45) * 44)))
-    rctx.fillStyle = `rgb(${rv},${rv},${rv})`
-    rctx.fillRect(x, y, rad, rad)
+    bctx.fillRect(x, y, s, s)
   }
 
-  // Hot-mopped asphalt/tar repair patches (smoother, darker, slightly reflective)
-  for (let i = 0; i < 9; i += 1) {
-    const px = rand() * (size - 80) + 10
-    const py = rand() * (size - 60) + 10
-    const pw = 28 + rand() * 64
-    const ph = 18 + rand() * 44
-    cctx.fillStyle = 'rgba(10,13,20,0.68)'
+  // Irregular asphalt/tar patch repairs breaking up repetition
+  for (let i = 0; i < 8; i += 1) {
+    const px = 40 + rand() * (size - 180)
+    const py = 40 + rand() * (size - 140)
+    const pw = 65 + rand() * 140
+    const ph = 42 + rand() * 96
+    cctx.fillStyle = 'rgba(16,19,27,0.58)'
     cctx.fillRect(px, py, pw, ph)
-    cctx.strokeStyle = 'rgba(4,6,10,0.85)'
-    cctx.lineWidth = 2
+    cctx.strokeStyle = 'rgba(8,10,15,0.75)'
+    cctx.lineWidth = 2.5
     cctx.strokeRect(px, py, pw, ph)
-
-    bctx.fillStyle = 'rgb(112,112,112)'
-    bctx.fillRect(px, py, pw, ph)
-    rctx.fillStyle = 'rgb(108,108,108)'
+    rctx.fillStyle = 'rgb(156,156,156)'
     rctx.fillRect(px, py, pw, ph)
+    bctx.fillStyle = 'rgb(116,116,116)'
+    bctx.fillRect(px, py, pw, ph)
   }
 
-  // Subtle concrete/expansion grid joints underlying the roof deck
-  const step = 128
-  for (let p = 0; p <= size; p += step) {
-    cctx.strokeStyle = 'rgba(6,9,14,0.82)'
-    cctx.lineWidth = 2.6
-    cctx.beginPath(); cctx.moveTo(p, 0); cctx.lineTo(p, size); cctx.stroke()
-
-    cctx.strokeStyle = 'rgba(84,102,130,0.16)'
-    cctx.lineWidth = 1
-    cctx.beginPath(); cctx.moveTo(p + 2.5, 0); cctx.lineTo(p + 2.5, size); cctx.stroke()
-
-    bctx.strokeStyle = 'rgb(30,30,30)'
+  // Subtle weathered expansion joints (non-distracting architectural rhythm)
+  for (let x = 256; x < size; x += 256) {
+    cctx.strokeStyle = 'rgba(8,11,16,0.55)'
+    cctx.lineWidth = 2.2
+    cctx.beginPath(); cctx.moveTo(x, 0); cctx.lineTo(x, size); cctx.stroke()
+    bctx.strokeStyle = 'rgb(64,64,64)'
     bctx.lineWidth = 3
-    bctx.beginPath(); bctx.moveTo(p, 0); bctx.lineTo(p, size); bctx.stroke()
-
-    rctx.strokeStyle = 'rgb(142,142,142)'
-    rctx.lineWidth = 3
-    rctx.beginPath(); rctx.moveTo(p, 0); rctx.lineTo(p, size); rctx.stroke()
+    bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, size); bctx.stroke()
+    actx.strokeStyle = 'rgb(150,150,150)'
+    actx.lineWidth = 5
+    actx.beginPath(); actx.moveTo(x, 0); actx.lineTo(x, size); actx.stroke()
   }
 
-  // Glossy black tar crack sealant lines
-  for (let i = 0; i < 16; i += 1) {
+  // Fine branching tar-sealed cracks
+  for (let i = 0; i < 18; i += 1) {
     let cx = rand() * size
     let cy = rand() * size
-    cctx.beginPath()
-    bctx.beginPath()
-    rctx.beginPath()
+    cctx.beginPath(); bctx.beginPath(); rctx.beginPath()
     cctx.moveTo(cx, cy); bctx.moveTo(cx, cy); rctx.moveTo(cx, cy)
-    for (let s = 0; s < 6; s += 1) {
-      cx += (rand() - 0.5) * 38
-      cy += (rand() - 0.5) * 34
+    for (let s = 0; s < 7; s += 1) {
+      cx += (rand() - 0.5) * 58
+      cy += (rand() - 0.5) * 52
       cctx.lineTo(cx, cy); bctx.lineTo(cx, cy); rctx.lineTo(cx, cy)
     }
-    cctx.strokeStyle = 'rgba(5,7,11,0.82)'; cctx.lineWidth = 2.0; cctx.stroke()
-    bctx.strokeStyle = 'rgb(82,82,82)'; bctx.lineWidth = 2.2; bctx.stroke()
-    rctx.strokeStyle = 'rgb(52,52,52)'; rctx.lineWidth = 2.6; rctx.stroke()
+    cctx.strokeStyle = 'rgba(8,10,14,0.68)'; cctx.lineWidth = 2.0; cctx.stroke()
+    bctx.strokeStyle = 'rgb(76,76,76)'; bctx.lineWidth = 2.4; bctx.stroke()
+    rctx.strokeStyle = 'rgb(88,88,88)'; rctx.lineWidth = 2.6; rctx.stroke()
   }
 
-  // Organic rain puddles positioned to catch vending machine, streetlamp, and city neon reflections
-  const puddles = [
-    { x: 256, y: 248, rx: 162, ry: 78 },
-    { x: 132, y: 318, rx: 108, ry: 58 },
-    { x: 382, y: 292, rx: 122, ry: 58 }, // right side catches vending machine coral/cyan glow
-    { x: 344, y: 340, rx: 94, ry: 42 },
-    { x: 270, y: 392, rx: 136, ry: 52 },
-    { x: 312, y: 152, rx: 104, ry: 46 },
-    { x: 148, y: 170, rx: 88, ry: 40 },
-    { x: 424, y: 204, rx: 82, ry: 42 },
-    { x: 96, y: 230, rx: 76, ry: 36 },
-  ]
-  puddles.forEach(({ x, y, rx, ry }) => {
-    const rg = rctx.createRadialGradient(x, y, rx * 0.14, x, y, rx)
-    rg.addColorStop(0, 'rgb(10,10,10)')
-    rg.addColorStop(0.56, 'rgb(14,14,14)')
-    rg.addColorStop(0.80, 'rgb(72,72,72)')
-    rg.addColorStop(1, 'rgba(210,210,210,0)')
+  // Edge ambient occlusion along parapet boundary (top/sides)
+  const topAo = actx.createLinearGradient(0, 0, 0, 145)
+  topAo.addColorStop(0, 'rgb(112,112,112)')
+  topAo.addColorStop(1, 'rgb(242,242,242)')
+  actx.fillStyle = topAo
+  actx.fillRect(0, 0, size, 145)
 
-    const bg = bctx.createRadialGradient(x, y, rx * 0.2, x, y, rx)
-    bg.addColorStop(0, 'rgb(128,128,128)')
-    bg.addColorStop(0.76, 'rgb(128,128,128)')
-    bg.addColorStop(1, 'rgba(128,128,128,0)')
-
-    const cg = cctx.createRadialGradient(x, y, rx * 0.14, x, y, rx)
-    cg.addColorStop(0, 'rgba(7,12,21,0.68)')
-    cg.addColorStop(0.72, 'rgba(11,17,28,0.40)')
-    cg.addColorStop(1, 'rgba(11,17,28,0)')
-
-    ;[
-      [rctx, rg],
-      [bctx, bg],
-      [cctx, cg],
-    ].forEach(([ctx, grad]) => {
+  // Calm, irregular rain puddles (~22% coverage): smooth roughness 0.04–0.07 inside puddles,
+  // feathered damp rim (0.35), matte dry concrete elsewhere (0.86)
+  const drawIrregularPuddle = (cx, cy, rx, ry, rot) => {
+    const drawBlob = (ctx, fillStyle, scale = 1.0) => {
       ctx.save()
-      ctx.translate(x, y)
-      ctx.scale(1, ry / rx)
+      ctx.translate(cx, cy)
+      ctx.rotate(rot)
+      ctx.scale(scale, (ry / rx) * scale)
       ctx.beginPath()
-      ctx.arc(0, 0, rx, 0, Math.PI * 2)
-      ctx.fillStyle = grad
+      const pts = 24
+      for (let i = 0; i <= pts; i += 1) {
+        const ang = (i / pts) * Math.PI * 2
+        const wobble = 1.0 + 0.16 * Math.sin(ang * 3 + cx * 0.02) + 0.11 * Math.cos(ang * 5 - cy * 0.03)
+        const px = Math.cos(ang) * rx * wobble
+        const py = Math.sin(ang) * rx * wobble
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fillStyle = fillStyle
       ctx.fill()
       ctx.restore()
-    })
-  })
+    }
 
-  const normalC = heightCanvasToNormalCanvas(bumpC, 2.35)
+    // Damp feathered apron (0.11 roughness inside calm rainwater for silky natural reflections)
+    const dampR = rctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, rx * 1.25)
+    dampR.addColorStop(0, 'rgb(28,28,28)')
+    dampR.addColorStop(0.68, 'rgb(38,38,38)')
+    dampR.addColorStop(0.86, 'rgb(112,112,112)')
+    dampR.addColorStop(1, 'rgba(220,220,220,0)')
+    drawBlob(rctx, dampR, 1.18)
+
+    // Flatten surface bump strictly inside standing water
+    const flatB = bctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx * 1.1)
+    flatB.addColorStop(0, 'rgb(128,128,128)')
+    flatB.addColorStop(0.75, 'rgb(128,128,128)')
+    flatB.addColorStop(1, 'rgba(128,128,128,0)')
+    drawBlob(bctx, flatB, 1.0)
+
+    // Slightly darken wet concrete beneath water
+    const wetC = cctx.createRadialGradient(0, 0, rx * 0.18, 0, 0, rx * 1.22)
+    wetC.addColorStop(0, 'rgba(10,14,22,0.58)')
+    wetC.addColorStop(0.76, 'rgba(12,16,26,0.34)')
+    wetC.addColorStop(1, 'rgba(12,16,26,0)')
+    drawBlob(cctx, wetC, 1.14)
+  }
+
+  drawIrregularPuddle(548, 430, 145, 76, -0.14) // center-front catching orange horizon & city
+  drawIrregularPuddle(735, 360, 118, 66, 0.22)  // near vending machine catching coral/cyan cans
+  drawIrregularPuddle(318, 520, 112, 58, 0.12)  // near warm kiosk doorway
+  drawIrregularPuddle(615, 255, 96, 48, -0.08)  // near parapet drainage grate
+
+  const normalC = heightCanvasToNormalCanvas(bumpC, 1.65)
   return {
-    map: finalizeTexture(colorC, { repeat: [2, 1.2], color: true }),
-    bumpMap: finalizeTexture(bumpC, { repeat: [2, 1.2] }),
-    normalMap: finalizeTexture(normalC, { repeat: [2, 1.2] }),
-    roughnessMap: finalizeTexture(roughC, { repeat: [2, 1.2] }),
+    map: finalizeTexture(colorC, { color: true, clamp: true }),
+    bumpMap: finalizeTexture(bumpC, { clamp: true }),
+    normalMap: finalizeTexture(normalC, { clamp: true }),
+    roughnessMap: finalizeTexture(roughC, { clamp: true }),
+    aoMap: finalizeTexture(aoC, { clamp: true }),
   }
 }
 
@@ -672,100 +663,131 @@ export function createBillboardAtlasTexture() {
 }
 
 /**
- * Rich Shinkai-style glowing rooftop vending machine display front.
+ * High-resolution 512x768 Neo Delhi 2099 rooftop vending machine display front.
  */
 export function createVendingDisplayTexture() {
-  const w = 256
-  const h = 384
+  const w = 512
+  const h = 768
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const ctx = c.getContext('2d')
 
+  // Brushed dark gunmetal inner fascia
   const bodyGrad = ctx.createLinearGradient(0, 0, w, h)
-  bodyGrad.addColorStop(0, '#202b3f')
-  bodyGrad.addColorStop(0.5, '#151e30')
-  bodyGrad.addColorStop(1, '#0e1422')
+  bodyGrad.addColorStop(0, '#1c2433')
+  bodyGrad.addColorStop(0.5, '#121824')
+  bodyGrad.addColorStop(1, '#0b1019')
   ctx.fillStyle = bodyGrad
   ctx.fillRect(0, 0, w, h)
 
-  const topGrad = ctx.createLinearGradient(16, 16, 240, 16)
-  topGrad.addColorStop(0, '#ff7a59')
-  topGrad.addColorStop(0.55, '#ffd180')
-  topGrad.addColorStop(1, '#67d5ff')
+  // Glowing top header fascia
+  const topGrad = ctx.createLinearGradient(30, 28, 482, 28)
+  topGrad.addColorStop(0, '#ff6d3d')
+  topGrad.addColorStop(0.52, '#ffc470')
+  topGrad.addColorStop(1, '#4cd6ff')
   ctx.fillStyle = topGrad
-  ctx.fillRect(16, 14, 224, 22)
-  ctx.fillStyle = '#101829'
-  ctx.font = '700 12px "JetBrains Mono", monospace'
-  ctx.fillText('DUSK // DRINKS  24H', 48, 29)
+  ctx.fillRect(30, 26, 452, 46)
+  ctx.fillStyle = '#0d1320'
+  ctx.font = '700 22px "JetBrains Mono", monospace'
+  ctx.fillText('NEO-DELHI // DRINKS 24H', 90, 57)
 
-  const bayGrad = ctx.createLinearGradient(0, 44, 0, 248)
-  bayGrad.addColorStop(0, '#dce8fa')
-  bayGrad.addColorStop(0.55, '#b6cae8')
-  bayGrad.addColorStop(1, '#8ea6ca')
+  // Recessed backlit display bay with realistic overhead shelf lighting falloff
+  const bayGrad = ctx.createLinearGradient(0, 88, 0, 496)
+  bayGrad.addColorStop(0, '#e3edfa')
+  bayGrad.addColorStop(0.5, '#b8cae3')
+  bayGrad.addColorStop(1, '#849bb9')
   ctx.fillStyle = bayGrad
-  ctx.fillRect(16, 44, 224, 200)
+  ctx.fillRect(30, 88, 452, 408)
 
-  const palettes = [
-    ['#ff7a59', '#ff9e7d'],
-    ['#2b4c7e', '#67d5ff'],
-    ['#d97706', '#ffd180'],
-    ['#0f766e', '#5eead4'],
-    ['#991b1b', '#f87171'],
-    ['#334155', '#cbd5e1'],
+  const drinks = [
+    { name: 'CHAI', c1: '#c2410c', c2: '#fb923c', hot: true },
+    { name: 'MANGO', c1: '#b45309', c2: '#fcd34d', hot: false },
+    { name: 'MATCHA', c1: '#0f766e', c2: '#5eead4', hot: false },
+    { name: 'STORM', c1: '#1e3a8a', c2: '#60a5fa', hot: false },
+    { name: 'LOTUS', c1: '#86198f', c2: '#f0abfc', hot: false },
+    { name: 'CORAL', c1: '#991b1b', c2: '#f87171', hot: true },
   ]
+
   for (let r = 0; r < 3; r += 1) {
-    const sy = 56 + r * 62
-    ctx.fillStyle = '#253552'
-    ctx.fillRect(18, sy + 44, 220, 6)
+    const sy = 112 + r * 126
+    // Shelf shadow under LED bar
+    ctx.fillStyle = 'rgba(12,18,30,0.22)'
+    ctx.fillRect(32, sy - 6, 448, 12)
+    // Brushed shelf deck
+    ctx.fillStyle = '#1e293b'
+    ctx.fillRect(34, sy + 88, 444, 14)
+
     for (let col = 0; col < 6; col += 1) {
-      const cx = 24 + col * 35
-      const [c1, c2] = palettes[(r * 3 + col) % palettes.length]
+      const cx = 48 + col * 71
+      const d = drinks[(r * 2 + col) % drinks.length]
       const isBottle = (col + r) % 2 === 0
-      const cg = ctx.createLinearGradient(cx, sy, cx + 22, sy)
-      cg.addColorStop(0, c1)
-      cg.addColorStop(0.5, c2)
-      cg.addColorStop(1, c1)
+
+      // Metallic cylindrical shading gradient
+      const cg = ctx.createLinearGradient(cx, sy, cx + 46, sy)
+      cg.addColorStop(0, d.c1)
+      cg.addColorStop(0.32, d.c2)
+      cg.addColorStop(0.55, '#ffffff')
+      cg.addColorStop(0.76, d.c2)
+      cg.addColorStop(1, d.c1)
       ctx.fillStyle = cg
+
       if (isBottle) {
-        ctx.fillRect(cx + 7, sy + 2, 10, 6)
-        ctx.fillRect(cx + 3, sy + 8, 18, 34)
+        ctx.fillRect(cx + 15, sy + 4, 16, 12)
+        ctx.fillRect(cx + 7, sy + 16, 32, 68)
       } else {
-        ctx.fillRect(cx + 2, sy + 12, 20, 30)
+        ctx.fillRect(cx + 5, sy + 24, 36, 60)
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.65)'
-      ctx.fillRect(cx + 5, sy + 18, 14, 5)
-      ctx.fillStyle = 'rgba(255,255,255,0.32)'
-      ctx.fillRect(cx + 4, sy + 10, 3, 30)
-      ctx.fillStyle = r === 0 ? '#ff7a59' : r === 1 ? '#ffd180' : '#67d5ff'
-      ctx.fillRect(cx + 5, sy + 51, 14, 4)
+
+      // Label wrap
+      ctx.fillStyle = 'rgba(10,16,28,0.68)'
+      ctx.fillRect(cx + 6, sy + 40, 34, 18)
+      ctx.fillStyle = '#f8fafc'
+      ctx.font = '700 8px "JetBrains Mono", monospace'
+      ctx.fillText(d.name, cx + 9, sy + 52)
+
+      // Specular highlight bar
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'
+      ctx.fillRect(cx + 11, sy + 22, 5, 58)
+
+      // Warm (hot) / Cyan (cold) selection indicator button under each drink
+      ctx.fillStyle = d.hot ? '#ff6d3d' : '#38bdf8'
+      ctx.fillRect(cx + 8, sy + 104, 30, 8)
     }
   }
 
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'
+  // Subtle diagonal glass glare reflection
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'
   ctx.beginPath()
-  ctx.moveTo(40, 44); ctx.lineTo(108, 44); ctx.lineTo(52, 244); ctx.lineTo(16, 244)
+  ctx.moveTo(86, 88); ctx.lineTo(205, 88); ctx.lineTo(96, 496); ctx.lineTo(30, 496)
   ctx.closePath(); ctx.fill()
 
-  ctx.fillStyle = '#0d1525'
-  ctx.fillRect(166, 258, 70, 22)
-  ctx.fillStyle = '#67d5ff'
-  ctx.font = '600 11px "JetBrains Mono", monospace'
-  ctx.fillText('¥130', 184, 273)
-
-  ctx.fillStyle = '#ff7a59'
-  ctx.fillRect(22, 260, 128, 16)
-  ctx.fillStyle = '#111827'
-  ctx.font = '700 9px "JetBrains Mono", monospace'
-  ctx.fillText('COLD / HOT COFFEE', 32, 271)
-
-  ctx.fillStyle = '#0a101d'
-  ctx.fillRect(20, 294, 216, 68)
-  ctx.strokeStyle = '#3b4e73'
+  // Price LCD readout & contactless pay badge
+  ctx.fillStyle = '#070d18'
+  ctx.fillRect(326, 518, 152, 44)
+  ctx.strokeStyle = '#334155'
   ctx.lineWidth = 3
-  ctx.strokeRect(20, 294, 216, 68)
-  ctx.fillStyle = 'rgba(103,213,255,0.22)'
-  ctx.fillRect(24, 298, 208, 6)
+  ctx.strokeRect(326, 518, 152, 44)
+  ctx.fillStyle = '#5eead4'
+  ctx.font = '700 22px "JetBrains Mono", monospace'
+  ctx.fillText('₹130 / NFC', 338, 548)
+
+  ctx.fillStyle = '#ff6d3d'
+  ctx.fillRect(36, 522, 260, 36)
+  ctx.fillStyle = '#0d1320'
+  ctx.font = '700 17px "JetBrains Mono", monospace'
+  ctx.fillText('HOT CHAI · COLD SODA', 56, 546)
+
+  // Recessed metallic dispenser flap slot
+  ctx.fillStyle = '#060a12'
+  ctx.fillRect(38, 592, 436, 134)
+  ctx.strokeStyle = '#3b4e6e'
+  ctx.lineWidth = 6
+  ctx.strokeRect(38, 592, 436, 134)
+  ctx.fillStyle = 'rgba(76,214,255,0.18)'
+  ctx.fillRect(48, 602, 416, 10)
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'
+  ctx.fillRect(196, 616, 120, 6)
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -784,8 +806,8 @@ export function createHoloSignTexture(title, subtitle, accent = '#ff7a59', secon
 
   ctx.clearRect(0, 0, 512, 256)
   const bg = ctx.createLinearGradient(0, 0, 512, 256)
-  bg.addColorStop(0, 'rgba(10, 18, 32, 0.84)')
-  bg.addColorStop(1, 'rgba(16, 26, 44, 0.56)')
+  bg.addColorStop(0, 'rgba(10, 14, 28, 0.88)')
+  bg.addColorStop(1, 'rgba(22, 18, 42, 0.62)')
   ctx.fillStyle = bg
   ctx.fillRect(10, 10, 492, 236)
 
@@ -821,9 +843,9 @@ export function createHoloSignTexture(title, subtitle, accent = '#ff7a59', secon
   ctx.font = '600 22px "JetBrains Mono", monospace'
   ctx.fillText(subtitle, 42, 178)
 
-  ctx.fillStyle = 'rgba(103, 213, 255, 0.85)'
+  ctx.fillStyle = 'rgba(103, 213, 255, 0.88)'
   ctx.font = '500 15px "JetBrains Mono", monospace'
-  ctx.fillText('DEL // 28.61N 77.20E', 42, 214)
+  ctx.fillText('NEO-DELHI // 2099 · 28.61N 77.20E', 42, 214)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace

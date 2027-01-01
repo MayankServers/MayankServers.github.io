@@ -7,11 +7,11 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
-// Multiplicative lens vignette so edges deepen into cinema shadow (never washes gray).
+// Subtle cinema split-tone grading (cool indigo-purple shadows, warm sunset highlights) + multiplicative vignette.
 const CinemaVignetteShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uStrength: { value: 0.38 },
+    uStrength: { value: 0.34 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -26,17 +26,23 @@ const CinemaVignetteShader = {
     varying vec2 vUv;
     void main() {
       vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 col = texel.rgb;
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      // Restrained Blade Runner 2049 / Dusk-2099 color separation
+      vec3 shadowTint = vec3(0.96, 0.94, 1.05);
+      vec3 highlightTint = vec3(1.04, 1.00, 0.95);
+      col *= mix(shadowTint, highlightTint, smoothstep(0.08, 0.65, lum));
       float dist = length(vUv - 0.5) * 1.414;
-      float vig = smoothstep(0.56, 1.38, dist);
-      texel.rgb *= 1.0 - vig * uStrength;
-      gl_FragColor = texel;
+      float vig = smoothstep(0.58, 1.42, dist);
+      col *= 1.0 - vig * uStrength;
+      gl_FragColor = vec4(col, texel.a);
     }
   `,
 }
 
 /**
  * Linear HDR EffectComposer pipeline:
- * RenderPass -> Selective UnrealBloomPass (threshold 0.88, strength 0.32, radius 0.26) -> Vignette -> OutputPass (ACES + sRGB).
+ * RenderPass -> Selective UnrealBloomPass (threshold 0.90, strength 0.30, radius 0.28) -> Grade+Vignette -> OutputPass (ACES + sRGB).
  */
 export default function PostProcessing({ quality }) {
   const { gl, scene, camera, size } = useThree()
@@ -62,10 +68,10 @@ export default function PostProcessing({ quality }) {
       quality === 'high'
         ? new THREE.Vector2(size.width, size.height)
         : new THREE.Vector2(Math.max(1, Math.floor(size.width / 2)), Math.max(1, Math.floor(size.height / 2)))
-    // Selective threshold (0.88) + soft radius (0.26) & strength (0.32) eliminate muddy haze around mid-bright windows
-    const bloomPass = new UnrealBloomPass(bloomRes, 0.32, 0.26, 0.88)
+    // Selective bloom threshold keeps concrete, clouds, and mid-bright windows crisp
+    const bloomPass = new UnrealBloomPass(bloomRes, 0.30, 0.28, 0.90)
     const vignettePass = new ShaderPass(CinemaVignetteShader)
-    vignettePass.uniforms.uStrength.value = 0.34
+    vignettePass.uniforms.uStrength.value = 0.32
     const outputPass = new OutputPass()
 
     composer.addPass(renderPass)

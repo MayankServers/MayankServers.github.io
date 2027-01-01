@@ -38,61 +38,56 @@ export const puddleRippleFragmentShader = /* glsl */ `
   }
 
   void main() {
-    // Low roughness in roughnessMap = mirror puddle (0.04–0.07), high = tar-and-gravel (0.84–0.93)
-    float roughVal = texture2D(uRoughMap, vUv * vec2(2.0, 1.2)).r;
-    float puddle = smoothstep(0.50, 0.08, roughVal);
+    // Low roughness in roughnessMap = irregular rain puddle (0.05), high = dry concrete/asphalt (0.86)
+    float roughVal = texture2D(uRoughMap, vUv).r;
+    float puddle = smoothstep(0.46, 0.08, roughVal);
 
-    float r1 = rippleRing(vUv * vec2(1.8, 1.0), 11.5, 0.72, 1.0);
-    float r2 = rippleRing(vUv * vec2(1.8, 1.0), 19.0, 1.05, 17.3);
-    float ring = clamp(r1 + r2 * 0.75, 0.0, 1.0) * (0.25 + 0.75 * puddle);
+    float r1 = rippleRing(vUv * vec2(2.4, 1.35), 14.0, 0.65, 1.0);
+    float r2 = rippleRing(vUv * vec2(2.4, 1.35), 22.0, 0.92, 17.3);
+    float ring = clamp(r1 + r2 * 0.65, 0.0, 1.0) * puddle;
 
-    float edgeFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x)
-                   * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+    float edgeFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x)
+                   * smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
 
-    // High tier uses real MeshReflectorMaterial beneath — only draw delicate raindrop ripple rings here
+    // High tier uses real MeshReflectorMaterial beneath — only draw delicate raindrop ripples inside puddles
     if (uOnlyRings > 0.5) {
-      vec3 ringCol = mix(vec3(0.45, 0.78, 1.0), vec3(1.0, 0.68, 0.48), vUv.y);
-      gl_FragColor = vec4(ringCol * ring * uIntensity * 0.55, ring * uIntensity * 0.48 * edgeFade);
+      vec3 ringCol = mix(vec3(0.55, 0.72, 1.0), vec3(1.0, 0.66, 0.40), vUv.y);
+      gl_FragColor = vec4(ringCol * ring * uIntensity * 0.42, ring * uIntensity * 0.36 * edgeFade);
       return;
     }
 
-    // Medium tier fast single-pass puddle sheen matching our darker cinematic atmosphere
-    float waveWarp = (sin(vWorldPos.z * 6.0 + uTime * 2.4) * 0.05 + ring * 0.1) * (0.25 + uIntensity * 0.75);
-    float horizonFactor = clamp(smoothstep(-8.0, 9.0, vWorldPos.z), 0.0, 1.0);
-    vec3 skyLow = mix(vec3(0.28, 0.12, 0.08), vec3(0.05, 0.08, 0.12), uStorm * 0.85 + uDrizzle * 0.35);
-    vec3 skyHigh = mix(vec3(0.015, 0.032, 0.068), vec3(0.008, 0.015, 0.028), uStorm * 0.85);
-    vec3 skyRefl = mix(skyLow, skyHigh, horizonFactor) + vec3(0.45, 0.68, 0.96) * uLightning * 0.55;
+    // Medium tier restrained single-pass wet puddle reflections matching Neo Delhi 2099 dusk lights
+    float waveWarp = (sin(vWorldPos.z * 5.2 + uTime * 1.9) * 0.03 + ring * 0.08) * (0.25 + uIntensity * 0.65);
+    float horizonFactor = clamp(smoothstep(-9.0, 7.0, vWorldPos.z), 0.0, 1.0);
+    vec3 skyLow = mix(vec3(0.32, 0.13, 0.07), vec3(0.04, 0.06, 0.10), uStorm * 0.85 + uDrizzle * 0.35);
+    vec3 skyHigh = mix(vec3(0.04, 0.028, 0.095), vec3(0.01, 0.014, 0.028), uStorm * 0.85);
+    vec3 skyRefl = mix(skyLow, skyHigh, horizonFactor) + vec3(0.45, 0.58, 0.96) * uLightning * 0.45;
 
-    float colCoord = (vWorldPos.x + waveWarp) * 1.45;
-    float colId = floor(colCoord);
-    float localX = fract(colCoord) - 0.5;
+    // Soft distant light streaks restricted strictly inside standing puddles
+    float streakCoord = (vWorldPos.x + waveWarp) * 0.72;
+    float colId = floor(streakCoord);
+    float localX = fract(streakCoord) - 0.5;
     float colSeed = hash(vec2(colId, 4.7));
-    float rowBands = 0.45 + 0.55 * sin(vWorldPos.z * (4.2 + colSeed * 3.0) + colSeed * 19.0 + uTime * 0.8);
-    float winCol = smoothstep(0.24, 0.04, abs(localX)) * step(0.44, colSeed) * rowBands;
-    vec3 winColTint = fract(colSeed * 7.3) < 0.52
-      ? vec3(1.0, 0.72, 0.40)
-      : (fract(colSeed * 7.3) < 0.84 ? vec3(0.40, 0.82, 1.0) : vec3(1.0, 0.45, 0.30));
+    float cityGlow = smoothstep(0.34, 0.06, abs(localX)) * step(0.54, colSeed) * (0.45 + 0.55 * sin(vWorldPos.z * 2.2 + colSeed * 19.0));
+    vec3 cityTint = fract(colSeed * 7.3) < 0.55
+      ? vec3(1.0, 0.62, 0.32)
+      : vec3(0.38, 0.78, 1.0);
 
-    float trainX = -58.0 + fract(uTime * 0.068) * 116.0;
-    float trainDistX = abs(vWorldPos.x - (trainX - 9.0));
-    float trainMask = smoothstep(13.0, 2.0, trainDistX) * smoothstep(-9.0, -3.5, vWorldPos.z) * smoothstep(5.5, -1.5, vWorldPos.z);
-    vec3 trainRefl = mix(vec3(1.0, 0.78, 0.42), vec3(1.0, 0.44, 0.28), 0.25) * trainMask * 0.48;
+    // Real local practical light spills (kiosk doorway on left, vending machine on right)
+    float kioskSpill = exp(-length((vWorldPos.xz - vec2(-4.4, -4.6)) * vec2(0.34, 0.28)));
+    float vendSpill = exp(-length((vWorldPos.xz - vec2(6.8, -4.4)) * vec2(0.36, 0.28)));
+    vec3 localGlow = vec3(1.0, 0.68, 0.34) * kioskSpill * 0.52
+                   + mix(vec3(1.0, 0.46, 0.28), vec3(0.36, 0.82, 1.0), 0.45) * vendSpill * 0.46;
 
-    float kioskSpill = exp(-length((vWorldPos.xz - vec2(-4.4, -4.6)) * vec2(0.32, 0.24)));
-    float vendSpill = exp(-length((vWorldPos.xz - vec2(6.8, -4.4)) * vec2(0.38, 0.26)));
-    vec3 localGlow = vec3(1.0, 0.74, 0.42) * kioskSpill * 0.48
-                   + mix(vec3(1.0, 0.48, 0.32), vec3(0.36, 0.80, 1.0), 0.4) * vendSpill * 0.42;
-
-    vec3 col = skyRefl * puddle * 0.48
-             + winColTint * winCol * (0.20 + puddle * 0.48)
-             + trainRefl * (0.2 + puddle * 0.7)
-             + localGlow * (0.3 + puddle * 0.65)
-             + mix(vec3(0.42, 0.78, 1.0), vec3(1.0, 0.62, 0.42), vUv.y) * ring * uIntensity * 0.5;
+    vec3 col = skyRefl * puddle * 0.52
+             + cityTint * cityGlow * puddle * 0.32
+             + localGlow * puddle * 0.72
+             + mix(vec3(0.52, 0.72, 1.0), vec3(1.0, 0.64, 0.38), vUv.y) * ring * uIntensity * 0.36;
 
     float alpha = clamp(
-      puddle * 0.54 + winCol * 0.2 + trainMask * 0.16 + (kioskSpill + vendSpill) * 0.22 + ring * uIntensity * 0.45,
+      puddle * (0.50 + cityGlow * 0.14 + (kioskSpill + vendSpill) * 0.24 + ring * uIntensity * 0.34),
       0.0,
-      0.8
+      0.72
     );
 
     gl_FragColor = vec4(col, alpha * edgeFade);

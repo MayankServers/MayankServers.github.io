@@ -273,12 +273,52 @@ function buildTwinSkybridgeTowers() {
   )
 }
 
+/**
+ * Archetype 4: Brutalist Industrial Megastructure / Cooling Arcology
+ * External steel exo-columns, cantilevered maintenance balcony terraces,
+ * vertical industrial pipe risers, recessed louver bays, and twin exhaust stacks.
+ */
+function buildIndustrialArcology() {
+  const a = createArrays()
+  // Heavy flared industrial base podium
+  addBox(a, 0, 0.09, 0, 1.06, 0.18, 1.02, 1, 1)
+  // Main concrete core shaft
+  addBox(a, 0, 0.44, 0, 0.78, 0.56, 0.78, 0, 1)
+  // Dual recessed mechanical louver cooling bands
+  addBox(a, 0, 0.34, 0, 0.82, 0.055, 0.82, 2, 1)
+  addBox(a, 0, 0.64, 0, 0.76, 0.06, 0.76, 2, 1)
+  // Cantilevered steel balconies / maintenance platforms wrapping the shaft
+  ;[0.26, 0.50, 0.74].forEach((by) => {
+    addBox(a, 0, by, 0, 0.96, 0.022, 0.94, 1, 1)
+  })
+  // External structural exo-frame corner columns
+  ;[[-0.44, -0.42], [0.44, -0.42], [-0.44, 0.42], [0.44, 0.42]].forEach(([px, pz]) => {
+    addBox(a, px, 0.44, pz, 0.065, 0.72, 0.065, 1, 1)
+  })
+  // Twin vertical industrial conduit / exhaust pipe risers
+  addBox(a, 0.46, 0.48, 0.06, 0.06, 0.84, 0.06, 1, 1)
+  addBox(a, -0.46, 0.45, -0.08, 0.055, 0.76, 0.055, 1, 1)
+  // Upper stepped crown gantry + heavy parapet
+  addBox(a, 0, 0.83, 0, 0.62, 0.22, 0.60, 0, 1)
+  addParapet(a, 0, 0.94, 0, 0.64, 0.62, 0.036, 0.045)
+  addBox(a, -0.14, 0.99, 0, 0.16, 0.08, 0.16, 2, 1)
+  addBox(a, 0.14, 0.985, 0.08, 0.14, 0.07, 0.14, 1, 1)
+
+  return finalizeArchetype(
+    a,
+    [[0.14, 1.02, 0.08, 0.14], [-0.14, 1.03, 0, 0.12]],
+    [[0, 1.01, -0.18], [-0.14, 1.03, 0]],
+    [[0.18, 0.945, -0.14, 0.16]]
+  )
+}
+
 export function createSkylineArchetypes() {
   return [
     buildSetbackTower(),
     buildChamferedHighRise(),
     buildLShapedComplex(),
     buildTwinSkybridgeTowers(),
+    buildIndustrialArcology(),
   ]
 }
 

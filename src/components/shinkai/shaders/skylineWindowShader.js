@@ -132,24 +132,24 @@ export const skylineWindowFragmentShader = /* glsl */ `
     float ndlRim = max(dot(N, rimDir), 0.0) * (1.0 - uStorm * 0.72);
     float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
 
-    // Shared dusk twilight reflection sky (indigo zenith + muted coral-amber horizon)
+    // Shared Neo Delhi 2099 twilight reflection sky (purple-indigo zenith + burning orange horizon)
     vec3 reflDir = reflect(-V, N);
     float rH = clamp(reflDir.y * 0.85 + 0.28, 0.0, 1.0);
-    vec3 skyHorizon = mix(vec3(0.32, 0.14, 0.10), vec3(0.05, 0.08, 0.13), uStorm * 0.85 + uDrizzle * 0.35);
-    vec3 skyZenith = mix(vec3(0.02, 0.045, 0.105), vec3(0.008, 0.016, 0.036), uStorm * 0.82);
-    vec3 envRefl = mix(skyHorizon, skyZenith, smoothstep(0.0, 0.62, rH));
-    envRefl += vec3(0.48, 0.68, 0.98) * uLightning * 0.85;
+    vec3 skyHorizon = mix(vec3(0.46, 0.18, 0.085), vec3(0.06, 0.08, 0.14), uStorm * 0.84 + uDrizzle * 0.34);
+    vec3 skyZenith = mix(vec3(0.042, 0.032, 0.118), vec3(0.012, 0.018, 0.042), uStorm * 0.82);
+    vec3 envRefl = mix(skyHorizon, skyZenith, smoothstep(0.0, 0.58, rH));
+    envRefl += vec3(0.52, 0.62, 1.0) * uLightning * 0.82;
 
     // Subtle city-window specular twinkle reflected across glossy glass facades
     float twinkleSeed = hash21(floor(vec2(reflDir.x * 22.0, reflDir.y * 34.0)) + floor(vSeed * 29.0));
-    envRefl += mix(vec3(1.0, 0.68, 0.42), vec3(0.48, 0.80, 1.0), fract(twinkleSeed * 7.7))
-             * step(0.88, twinkleSeed) * 0.14;
+    envRefl += mix(vec3(1.0, 0.64, 0.36), vec3(0.44, 0.82, 1.0), fract(twinkleSeed * 7.7))
+             * step(0.88, twinkleSeed) * 0.13;
 
     // Normalized height [0..1] along the full tower for street bounce & podium transitions
     float normH = clamp(vLocalPos.y, 0.0, 1.0);
-    // Warm sodium/amber street-level upward bounce along the lower third of buildings
+    // Warm orange/sodium street-level upward bounce along the lower third of buildings
     float streetBounce = exp(-normH * 4.4) * (0.55 + 0.45 * max(-N.y * 0.4 + 0.6, 0.0));
-    vec3 streetGlowCol = mix(vec3(1.0, 0.56, 0.28), vec3(0.55, 0.68, 0.92), uStorm * 0.55);
+    vec3 streetGlowCol = mix(vec3(1.0, 0.48, 0.24), vec3(0.50, 0.58, 0.88), uStorm * 0.58);
 
     // Physical facade grid scale driven by each tower's actual world width & height
     float worldU = vUv.x * max(vTierHeight.x, vTierHeight.z);
@@ -276,12 +276,12 @@ export const skylineWindowFragmentShader = /* glsl */ `
       col += stripCol * hasCrownStrip * 0.85;
     }
 
-    // Height-based exponential atmospheric perspective blending smoothly into deep twilight indigo
+    // Height-based exponential atmospheric perspective blending smoothly into deep twilight purple-indigo & warm horizon
     float dist = length(cameraPosition - vWorldPos);
-    float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.042);
-    float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.72 + 0.52 * heightFactor), 2.0));
-    vec3 upperFogTint = mix(uFogColor, vec3(0.036, 0.048, 0.098), 0.45 * (1.0 - uStorm * 0.7));
-    vec3 horizFogTint = mix(uFogColor, vec3(0.085, 0.058, 0.082), 0.28 * (1.0 - uStorm * 0.8));
+    float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.038);
+    float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.76 + 0.54 * heightFactor), 2.0));
+    vec3 upperFogTint = mix(uFogColor, vec3(0.056, 0.042, 0.118), 0.56 * (1.0 - uStorm * 0.72));
+    vec3 horizFogTint = mix(uFogColor, vec3(0.145, 0.072, 0.098), 0.44 * (1.0 - uStorm * 0.8));
     vec3 aerialColor = mix(horizFogTint, upperFogTint, clamp(1.0 - heightFactor, 0.0, 1.0));
     col = mix(col, aerialColor, clamp(fogAmount, 0.0, 0.96));
 

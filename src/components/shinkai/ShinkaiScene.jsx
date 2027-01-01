@@ -1,5 +1,6 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { skyVertexShader, skyFragmentShader } from './shaders/skyShader.js'
 import RooftopEnvironment from './RooftopEnvironment.jsx'
@@ -95,9 +96,10 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
 
-  const fogColor = weather === 'storm' ? '#050b12' : weather === 'drizzle' ? '#07111a' : '#08111c'
-  const fogDensity = weather === 'storm' ? 0.022 : weather === 'drizzle' ? 0.0195 : 0.0172
+  const fogColor = weather === 'storm' ? '#060912' : weather === 'drizzle' ? '#080e1c' : '#0b0e1e'
+  const fogDensity = weather === 'storm' ? 0.022 : weather === 'drizzle' ? 0.019 : 0.0165
   const shadowSize = quality === 'high' ? 2048 : 1024
+  const envRes = quality === 'high' ? 256 : 128
 
   return (
     <>
@@ -105,18 +107,71 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
       <color attach="background" args={[fogColor]} />
       <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
 
+      {/* Offline procedural IBL environment map matching Neo Delhi 2099 dusk sky so metals & glass catch real reflections */}
+      <Environment
+        resolution={envRes}
+        frames={1}
+        environmentIntensity={weather === 'storm' ? 0.38 : weather === 'drizzle' ? 0.5 : 0.64}
+      >
+        {/* Deep purple-indigo zenith sky dome */}
+        <Lightformer
+          form="circle"
+          intensity={1.1}
+          color="#483b8a"
+          position={[0, 12, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[38, 38, 1]}
+        />
+        {/* Dramatic warm orange sunset horizon glow */}
+        <Lightformer
+          form="circle"
+          intensity={1.9}
+          color="#ff8a45"
+          position={[8, 3.0, -16]}
+          rotation={[0, -0.35, 0]}
+          scale={[30, 14, 1]}
+        />
+        {/* Secondary violet-magenta dusk glow on left horizon */}
+        <Lightformer
+          form="circle"
+          intensity={1.15}
+          color="#9c4c86"
+          position={[-14, 4.0, -12]}
+          rotation={[0, 0.75, 0]}
+          scale={[24, 12, 1]}
+        />
+        {/* Cool cyan urban neon side bounce */}
+        <Lightformer
+          form="circle"
+          intensity={1.1}
+          color="#4dc7ff"
+          position={[18, 2.5, 4]}
+          rotation={[0, -Math.PI / 2, 0]}
+          scale={[20, 12, 1]}
+        />
+        {/* Subtle warm amber ground bounce */}
+        <Lightformer
+          form="circle"
+          intensity={0.42}
+          color="#ff7e4a"
+          position={[0, -10, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[30, 30, 1]}
+        />
+      </Environment>
+
       <SkyDome weather={weather} lightningRef={lightningRef} />
       <LightningController weather={weather} lightningRef={lightningRef} />
 
-      {/* Motivated lighting: no flattening AmbientLight — midnight-blue sky bounce + low-angle cool moonlight */}
+      {/* Motivated lighting: twilight indigo sky bounce + cool moonlight shadow key + orange sunset horizon rim */}
       <hemisphereLight
-        args={['#3e5c99', '#101724', weather === 'storm' ? 0.28 : weather === 'drizzle' ? 0.36 : 0.44]}
+        args={['#544c99', '#141221', weather === 'storm' ? 0.30 : weather === 'drizzle' ? 0.38 : 0.48]}
       />
       <directionalLight
         ref={moonLightRef}
         position={[22, 13, -18]}
-        intensity={weather === 'storm' ? 0.78 : weather === 'drizzle' ? 1.15 : 1.45}
-        color="#a9c8ff"
+        intensity={weather === 'storm' ? 0.82 : weather === 'drizzle' ? 1.15 : 1.48}
+        color="#b8c9ff"
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-20}
@@ -129,11 +184,11 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         shadow-normalBias={0.03}
         shadow-radius={3}
       />
-      {/* Subtle warm sunset horizon rim against tower backs */}
+      {/* Warm orange sunset horizon rim catching rooftop metal & tower edges */}
       <directionalLight
-        position={[-16, 4.5, -24]}
-        intensity={weather === 'storm' ? 0.1 : weather === 'drizzle' ? 0.18 : 0.34}
-        color="#ff9369"
+        position={[-16, 4.2, -24]}
+        intensity={weather === 'storm' ? 0.14 : weather === 'drizzle' ? 0.24 : 0.52}
+        color="#ff884a"
       />
 
       <RooftopEnvironment

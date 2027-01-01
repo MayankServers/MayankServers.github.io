@@ -535,14 +535,31 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
     rippleUniforms.uOnlyRings.value = isHigh ? 1.0 : 0.0
   }, [isHigh, rippleUniforms])
 
+  const contactTex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 128
+    const ctx = c.getContext('2d')
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62)
+    g.addColorStop(0, 'rgba(4,6,12,0.88)')
+    g.addColorStop(0.55, 'rgba(5,7,14,0.42)')
+    g.addColorStop(1, 'rgba(5,7,14,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 128, 128)
+    const tex = new THREE.CanvasTexture(c)
+    tex.needsUpdate = true
+    return tex
+  }, [])
+
   useEffect(() => {
     return () => {
       disposeMapSet(concreteMaps)
       disposeMapSet(wallMaps)
       disposeMapSet(metalMaps)
       vendingTex.dispose()
+      contactTex.dispose()
     }
-  }, [concreteMaps, wallMaps, metalMaps, vendingTex])
+  }, [concreteMaps, wallMaps, metalMaps, vendingTex, contactTex])
 
   const targetRipple = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.72 : 0.26
   windRef.current = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.45 : 0.22
@@ -574,7 +591,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
     }
 
     if (vendLightRef.current) {
-      vendLightRef.current.intensity = 6.2 * flick
+      vendLightRef.current.intensity = 5.4 * flick
     }
     if (vendStripLeftRef.current) {
       vendStripLeftRef.current.color.copy(neonCoralBase).multiplyScalar(flick)
@@ -583,49 +600,54 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
       vendStripRightRef.current.color.copy(neonCyanBase).multiplyScalar(0.94 + 0.06 * Math.sin(t * 1.9))
     }
     if (vendScreenMatRef.current) {
-      vendScreenMatRef.current.emissiveIntensity = 0.76 * (0.94 + 0.06 * flick)
+      vendScreenMatRef.current.emissiveIntensity = 0.62 * (0.94 + 0.06 * flick)
     }
   })
 
   return (
     <group>
-      {/* Procedural PBR tar-and-gravel rooftop membrane with reflective rain puddles */}
+      {/* Non-repeating 1024px weathered industrial rooftop PBR membrane (albedo, normal, roughness, aoMap) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -2]} receiveShadow>
         <planeGeometry args={[46, 26]} />
         {isHigh ? (
           <MeshReflectorMaterial
             key="reflector-high"
             resolution={512}
-            blur={[190, 62]}
-            mixBlur={0.82}
-            mixStrength={2.05}
-            mixContrast={1.08}
-            mirror={0.82}
-            depthScale={0.16}
-            minDepthThreshold={0.4}
+            blur={[280, 90]}
+            mixBlur={0.92}
+            mixStrength={1.48}
+            mixContrast={1.04}
+            mirror={0.56}
+            depthScale={0.14}
+            minDepthThreshold={0.45}
             maxDepthThreshold={1.4}
-            color="#a9b6cc"
+            color="#a4b0c4"
             map={concreteMaps.map}
             normalMap={concreteMaps.normalMap}
-            normalScale={[0.72, 0.72]}
+            normalScale={[0.62, 0.62]}
             roughnessMap={concreteMaps.roughnessMap}
+            aoMap={concreteMaps.aoMap}
+            aoMapIntensity={0.85}
             roughness={1.0}
-            metalness={0.5}
+            metalness={0.22}
           />
         ) : (
           <meshStandardMaterial
             key="standard-med"
             map={concreteMaps.map}
             normalMap={concreteMaps.normalMap}
-            normalScale={[0.72, 0.72]}
+            normalScale={[0.62, 0.62]}
             roughnessMap={concreteMaps.roughnessMap}
+            aoMap={concreteMaps.aoMap}
+            aoMapIntensity={0.85}
             roughness={1.0}
-            metalness={0.44}
+            metalness={0.18}
+            envMapIntensity={1.15}
           />
         )}
       </mesh>
 
-      {/* Ripple rings (High: rings only above real reflector; Medium: full single-pass puddle sheen) */}
+      {/* Ripple rings strictly inside irregular rain puddles (zero glare over dry roof) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -2]}>
         <planeGeometry args={[46, 26]} />
         <shaderMaterial
@@ -637,6 +659,65 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
           blending={THREE.AdditiveBlending}
         />
       </mesh>
+
+      {/* Soft radial contact AO shadows anchoring every heavy rooftop prop physically to the deck */}
+      {[
+        [-7.8, -5.2, 7.2, 6.8, 0.72],   // access kiosk
+        [7.4, -6.2, 3.2, 2.8, 0.78],    // vending machine
+        [10.4, -8.4, 4.2, 4.2, 0.7],    // water tank
+        [-5.2, -2.5, 2.5, 1.8, 0.75],   // AC units
+        [-3.6, -2.8, 2.5, 1.8, 0.75],
+        [4.6, -3.1, 2.5, 1.8, 0.75],
+        [5.6, -8.8, 2.5, 1.8, 0.75],
+      ].map(([cx, cz, w, d, op], i) => (
+        <mesh key={`ao-${i}`} position={[cx, 0.006, cz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[w, d]} />
+          <meshBasicMaterial map={contactTex} transparent opacity={op} depthWrite={false} />
+        </mesh>
+      ))}
+
+      {/* Steel diamond-plate maintenance walkway connecting the access kiosk to rooftop machinery */}
+      <group position={[-1.4, 0.025, -4.4]}>
+        <mesh receiveShadow castShadow>
+          <boxGeometry args={[6.8, 0.04, 1.35]} />
+          <meshStandardMaterial color="#2a3342" roughness={0.54} metalness={0.72} />
+        </mesh>
+        {[-3.0, -1.5, 0, 1.5, 3.0].map((px) => (
+          <mesh key={px} position={[px, 0.022, 0]}>
+            <boxGeometry args={[0.04, 0.014, 1.32]} />
+            <meshStandardMaterial color="#18202c" roughness={0.45} metalness={0.8} />
+          </mesh>
+        ))}
+        {/* Subtle yellow-amber weathered safety edge strips */}
+        <mesh position={[0, 0.023, 0.63]}>
+          <boxGeometry args={[6.76, 0.012, 0.055]} />
+          <meshStandardMaterial color="#a87c32" roughness={0.7} metalness={0.25} />
+        </mesh>
+        <mesh position={[0, 0.023, -0.63]}>
+          <boxGeometry args={[6.76, 0.012, 0.055]} />
+          <meshStandardMaterial color="#a87c32" roughness={0.7} metalness={0.25} />
+        </mesh>
+      </group>
+
+      {/* Industrial electrical junction cabinet near midground HVAC cluster */}
+      <group position={[3.3, 0, -7.6]} rotation={[0, 0.25, 0]}>
+        <mesh position={[0, 0.68, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.62, 1.36, 0.42]} />
+          <meshStandardMaterial map={metalMaps.map} normalMap={metalMaps.normalMap} roughnessMap={metalMaps.roughnessMap} roughness={1.0} metalness={0.72} />
+        </mesh>
+        <mesh position={[0, 0.92, 0.22]}>
+          <boxGeometry args={[0.42, 0.46, 0.025]} />
+          <meshStandardMaterial color="#1e2736" roughness={0.48} metalness={0.78} />
+        </mesh>
+        <mesh position={[0.14, 1.05, 0.238]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshBasicMaterial color={[0.45, 1.4, 1.8]} toneMapped={false} />
+        </mesh>
+        <mesh position={[0.06, 1.05, 0.238]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshBasicMaterial color={[1.6, 0.85, 0.35]} toneMapped={false} />
+        </mesh>
+      </group>
 
       {/* Rooftop drainage grates positioned near puddle zones */}
       <DrainageGrate position={[1.4, 0, -4.4]} rotation={[0, 0.08, 0]} size={[0.88, 0.46]} />
@@ -703,7 +784,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         </group>
       ))}
 
-      {/* Motivated industrial gooseneck streetlamps casting warm & cool pools onto wet tar-and-gravel */}
+      {/* Motivated industrial gooseneck streetlamps casting warm & cool pools onto wet rooftop */}
       <StreetLamp position={[-4.2, 0.72, -10.0]} color="#ffd180" intensity={8.5} />
       <StreetLamp position={[4.6, 0.72, -10.0]} color="#67d5ff" intensity={6.8} />
 
@@ -741,7 +822,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         <pointLight position={[3.05, 1.85, 0.3]} color="#ffd180" intensity={12} distance={11} decay={2} />
       </group>
 
-      {/* Richly textured interactive rooftop vending machine (tone-mapped cans stay crisp, subtle neon flicker) */}
+      {/* Richly detailed 3D Neo Delhi 2099 interactive vending machine */}
       <group
         position={[7.4, 0, -6.2]}
         rotation={[0, -0.45, 0]}
@@ -756,47 +837,76 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
           document.body.style.cursor = 'auto'
         }}
       >
-        {/* Concrete mounting pad */}
-        <mesh position={[0, 0.03, 0]} receiveShadow>
-          <boxGeometry args={[1.76, 0.06, 1.28]} />
-          <meshStandardMaterial color="#18202c" roughness={0.86} metalness={0.18} />
+        {/* Bolted concrete plinth pad */}
+        <mesh position={[0, 0.035, 0]} receiveShadow>
+          <boxGeometry args={[1.86, 0.07, 1.34]} />
+          <meshStandardMaterial color="#181f2c" roughness={0.88} metalness={0.14} />
         </mesh>
-        <mesh position={[0, 1.2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.55, 2.36, 1.05]} />
+        {/* Main steel cabinet body */}
+        <mesh position={[0, 1.21, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.55, 2.34, 1.04]} />
           <meshStandardMaterial
             map={metalMaps.map}
             normalMap={metalMaps.normalMap}
             roughnessMap={metalMaps.roughnessMap}
             roughness={1.0}
-            metalness={0.64}
+            metalness={0.72}
           />
         </mesh>
-        {/* Protective top rain hood */}
-        <mesh position={[0, 2.41, 0.1]} castShadow>
-          <boxGeometry args={[1.68, 0.07, 1.26]} />
-          <meshStandardMaterial color="#1c2635" roughness={0.5} metalness={0.78} />
+        {/* Recessed dark steel side louver vents */}
+        {[0.55, 0.68, 0.81, 0.94, 1.07].map((ly) => (
+          <mesh key={ly} position={[-0.785, ly, -0.05]} rotation={[0, 0, 0.25]}>
+            <boxGeometry args={[0.03, 0.05, 0.56]} />
+            <meshStandardMaterial color="#131924" roughness={0.55} metalness={0.78} />
+          </mesh>
+        ))}
+        {/* Side power conduit junction box feeding floor cables */}
+        <mesh position={[-0.84, 0.26, 0.22]} castShadow>
+          <boxGeometry args={[0.16, 0.34, 0.24]} />
+          <meshStandardMaterial color="#273244" roughness={0.48} metalness={0.78} />
         </mesh>
-        {/* Crisp tone-mapped glass front display so cans retain vibrant detail */}
-        <mesh position={[0, 1.2, 0.535]}>
+        {/* Protective extruded rain hood with downward LED drip edge */}
+        <mesh position={[0, 2.41, 0.14]} castShadow>
+          <boxGeometry args={[1.74, 0.08, 1.34]} />
+          <meshStandardMaterial color="#1d2534" roughness={0.42} metalness={0.82} />
+        </mesh>
+        <mesh position={[0, 2.355, 0.62]}>
+          <boxGeometry args={[1.38, 0.025, 0.035]} />
+          <meshBasicMaterial color={[1.35, 1.12, 0.84]} toneMapped={false} />
+        </mesh>
+        {/* Heavy corner bumper rails */}
+        {[-0.77, 0.77].map((cx) => (
+          <mesh key={cx} position={[cx, 1.21, 0.51]}>
+            <boxGeometry args={[0.065, 2.36, 0.09]} />
+            <meshStandardMaterial color="#2a3446" roughness={0.38} metalness={0.84} />
+          </mesh>
+        ))}
+        {/* Crisp 512x768 tone-mapped backlit display (cans stay crisp & readable) */}
+        <mesh position={[0, 1.21, 0.525]}>
           <planeGeometry args={[1.42, 2.18]} />
           <meshStandardMaterial
             ref={vendScreenMatRef}
             map={vendingTex}
             emissiveMap={vendingTex}
             emissive="#ffffff"
-            emissiveIntensity={0.84}
-            roughness={0.34}
-            metalness={0.08}
+            emissiveIntensity={0.86}
+            roughness={0.36}
+            metalness={0.06}
           />
         </mesh>
         {/* Flickering neon side tubes */}
-        <mesh position={[-0.78, 1.2, 0.52]}>
+        <mesh position={[-0.79, 1.21, 0.54]}>
           <boxGeometry args={[0.032, 2.28, 0.032]} />
           <meshBasicMaterial ref={vendStripLeftRef} color={neonCoralBase} toneMapped={false} />
         </mesh>
-        <mesh position={[0.78, 1.2, 0.52]}>
+        <mesh position={[0.79, 1.21, 0.54]}>
           <boxGeometry args={[0.032, 2.28, 0.032]} />
           <meshBasicMaterial ref={vendStripRightRef} color={neonCyanBase} toneMapped={false} />
+        </mesh>
+        {/* Small glowing NFC payment reader bezel mounted cleanly on right cabinet flank */}
+        <mesh position={[0.80, 1.05, 0.34]}>
+          <boxGeometry args={[0.04, 0.18, 0.16]} />
+          <meshStandardMaterial color="#111827" roughness={0.28} metalness={0.85} />
         </mesh>
         <pointLight ref={vendLightRef} position={[0, 1.4, 1.75]} color="#ff926e" intensity={6.2} distance={9.5} decay={2} />
       </group>
@@ -842,21 +952,90 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         <pointLight ref={beaconRef} position={[0, 8.95, 0]} color="#ff4630" intensity={1.8} distance={14} decay={2} />
       </group>
 
-      {/* Rusted elevated water tank */}
+      {/* Detailed industrial elevated water tank (X-bracing, maintenance catwalk, caged ladder, tension hoops, flanged downcomer pipe) */}
       <group position={[10.4, 0, -8.4]}>
-        {[[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 1.65, lz]} castShadow>
-            <boxGeometry args={[0.16, 3.3, 0.16]} />
-            <meshStandardMaterial color="#2f3f58" metalness={0.74} roughness={0.45} />
+        {/* Structural legs + concrete footing pads */}
+        {[[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].map(([lx, lz], i) => (
+          <group key={i}>
+            <mesh position={[lx, 0.08, lz]} receiveShadow>
+              <boxGeometry args={[0.38, 0.16, 0.38]} />
+              <meshStandardMaterial color="#1a212e" roughness={0.88} metalness={0.14} />
+            </mesh>
+            <mesh position={[lx, 1.68, lz]} castShadow>
+              <boxGeometry args={[0.14, 3.28, 0.14]} />
+              <meshStandardMaterial color="#2e3d54" metalness={0.78} roughness={0.42} />
+            </mesh>
+          </group>
+        ))}
+        {/* Horizontal structural tie beams & diagonal X-bracing */}
+        {[1.1, 2.2].map((y) => (
+          <group key={`tie-${y}`} position={[0, y, 0]}>
+            <mesh position={[0, 0, 0.78]}><boxGeometry args={[1.64, 0.07, 0.07]} /><meshStandardMaterial color="#253245" metalness={0.78} roughness={0.46} /></mesh>
+            <mesh position={[0, 0, -0.78]}><boxGeometry args={[1.64, 0.07, 0.07]} /><meshStandardMaterial color="#253245" metalness={0.78} roughness={0.46} /></mesh>
+            <mesh position={[0.78, 0, 0]}><boxGeometry args={[0.07, 0.07, 1.64]} /><meshStandardMaterial color="#253245" metalness={0.78} roughness={0.46} /></mesh>
+            <mesh position={[-0.78, 0, 0]}><boxGeometry args={[0.07, 0.07, 1.64]} /><meshStandardMaterial color="#253245" metalness={0.78} roughness={0.46} /></mesh>
+          </group>
+        ))}
+        {[1, -1].map((s) => (
+          <group key={`xb-${s}`}>
+            <mesh position={[0, 1.65, s * 0.78]} rotation={[0, 0, 0.78]}>
+              <boxGeometry args={[0.045, 2.15, 0.045]} />
+              <meshStandardMaterial color="#263347" metalness={0.76} roughness={0.46} />
+            </mesh>
+            <mesh position={[0, 1.65, s * 0.78]} rotation={[0, 0, -0.78]}>
+              <boxGeometry args={[0.045, 2.15, 0.045]} />
+              <meshStandardMaterial color="#263347" metalness={0.76} roughness={0.46} />
+            </mesh>
+          </group>
+        ))}
+        {/* Perimeter maintenance catwalk deck + handrail */}
+        <mesh position={[0, 3.24, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[1.76, 1.76, 0.1, 20]} />
+          <meshStandardMaterial color="#263142" metalness={0.72} roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 3.74, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[1.74, 0.025, 6, 24]} />
+          <meshStandardMaterial color="#46566e" metalness={0.84} roughness={0.32} />
+        </mesh>
+        {/* Main riveted steel tank drum + circumferential tension hoops */}
+        <mesh position={[0, 4.38, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[1.38, 1.38, 2.24, 22]} />
+          <meshStandardMaterial map={metalMaps.map} normalMap={metalMaps.normalMap} roughnessMap={metalMaps.roughnessMap} roughness={1.0} metalness={0.36} />
+        </mesh>
+        {[3.65, 4.15, 4.65, 5.15].map((hy) => (
+          <mesh key={hy} position={[0, hy, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[1.40, 0.032, 6, 24]} />
+            <meshStandardMaterial color="#1f2837" metalness={0.84} roughness={0.38} />
           </mesh>
         ))}
-        <mesh position={[0, 4.35, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[1.38, 1.38, 2.2, 18]} />
-          <meshStandardMaterial map={metalMaps.map} normalMap={metalMaps.normalMap} roughnessMap={metalMaps.roughnessMap} roughness={1.0} metalness={0.48} />
+        {/* Conical weathered roof + access hatch */}
+        <mesh position={[0, 5.8, 0]} castShadow>
+          <coneGeometry args={[1.48, 0.88, 22]} />
+          <meshStandardMaterial color="#1f2a3a" roughness={0.74} metalness={0.46} />
         </mesh>
-        <mesh position={[0, 5.75, 0]} castShadow>
-          <coneGeometry args={[1.48, 0.85, 18]} />
-          <meshStandardMaterial color="#1f2a3a" roughness={0.78} metalness={0.4} />
+        <mesh position={[0.45, 5.75, 0.55]}>
+          <boxGeometry args={[0.38, 0.16, 0.38]} />
+          <meshStandardMaterial color="#2c3a4f" metalness={0.78} roughness={0.42} />
+        </mesh>
+        {/* Vertical access ladder + safety hoops */}
+        <group position={[-1.48, 2.6, 0.18]}>
+          <mesh position={[0, 0, -0.18]}><boxGeometry args={[0.04, 5.2, 0.04]} /><meshStandardMaterial color="#3c4c63" metalness={0.82} roughness={0.36} /></mesh>
+          <mesh position={[0, 0, 0.18]}><boxGeometry args={[0.04, 5.2, 0.04]} /><meshStandardMaterial color="#3c4c63" metalness={0.82} roughness={0.36} /></mesh>
+          {[-2.2, -1.5, -0.8, -0.1, 0.6, 1.3, 2.0].map((ry) => (
+            <mesh key={ry} position={[0, ry, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.016, 0.016, 0.36, 6]} />
+              <meshStandardMaterial color="#506280" metalness={0.82} roughness={0.35} />
+            </mesh>
+          ))}
+        </group>
+        {/* Flanged industrial downcomer water pipe straight to deck */}
+        <mesh position={[-0.32, 1.65, 0.92]} castShadow>
+          <cylinderGeometry args={[0.11, 0.11, 3.3, 12]} />
+          <meshStandardMaterial color="#37455a" metalness={0.78} roughness={0.4} />
+        </mesh>
+        <mesh position={[-0.32, 0.12, 0.92]}>
+          <cylinderGeometry args={[0.18, 0.18, 0.08, 12]} />
+          <meshStandardMaterial color="#253143" metalness={0.82} roughness={0.45} />
         </mesh>
       </group>
 

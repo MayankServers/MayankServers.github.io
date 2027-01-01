@@ -4,9 +4,11 @@ import * as THREE from 'three'
 import { skylineWindowVertexShader, skylineWindowFragmentShader } from './shaders/skylineWindowShader.js'
 import { createSkylineArchetypes, disposeSkylineArchetypes } from './skylineGeometry.js'
 import { createBillboardAtlasTexture, createHelipadTexture } from './textures.js'
+import MetroTrain from './MetroTrain.jsx'
 
-const TOWER_COUNT = 84
+const TOWER_COUNT = 88
 const TRAFFIC_COUNT = 54
+const FLYER_COUNT = 10
 const BASE_Y = -12
 
 const billboardVert = /* glsl */ `
@@ -29,12 +31,16 @@ const billboardFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
   void main() {
-    vec3 col = texture2D(uAtlas, vUv).rgb * 1.32;
-    float scan = 0.9 + 0.1 * sin(vUv.y * 210.0 + uTime * 3.0);
+    // Subtle animated scanline + rolling marquee brightness pulse on distant megacity ads
+    vec2 uv = vUv;
+    float pulse = 0.90 + 0.10 * sin(uTime * 1.4 + floor(vWorldPos.x * 0.2) * 3.1);
+    float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 2.0 - uTime * 0.18) - 0.5));
+    vec3 col = texture2D(uAtlas, uv).rgb * (1.18 + band * 0.28) * pulse;
+    float scan = 0.9 + 0.1 * sin(vUv.y * 220.0 + uTime * 3.2);
     col *= scan;
     float dist = length(cameraPosition - vWorldPos);
     float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-    col = mix(col, uFogColor, clamp(fogFactor * 0.72, 0.0, 0.85));
+    col = mix(col, uFogColor, clamp(fogFactor * 0.72, 0.0, 0.86));
     gl_FragColor = vec4(col, 1.0);
   }
 `
@@ -89,7 +95,6 @@ function buildCatenaryGeometry(spans, segments = 12, radius = 0.025) {
   return geo
 }
 
-// Convert a normalized local tower anchor [lx, ly, lz] into world coordinates for a tower instance.
 function towerLocalToWorld(tw, lx, ly, lz) {
   const sx = lx * tw.w
   const sy = ly * tw.h
@@ -151,7 +156,67 @@ function ArchetypeInstancedMesh({ geometry, instances, uniforms }) {
   )
 }
 
-export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172, lightningRef }) {
+/**
+ * Iconic distant Neo Delhi 2099 Spire Landmark (cyber-lotus crown + tiered tapered shaft).
+ * Sits far beyond the midground valley in deep twilight haze for unmistakable silhouette scale.
+ */
+function NeoDelhiLandmark({ fogColor }) {
+  const beaconRef = useRef()
+  const ringHdr = useMemo(() => new THREE.Color('#ff8e47').multiplyScalar(1.35), [])
+  const cyanRingHdr = useMemo(() => new THREE.Color('#38d9ff').multiplyScalar(1.25), [])
+  const beaconHdr = useMemo(() => new THREE.Color('#ff2b20').multiplyScalar(2.1), [])
+
+  useFrame((state) => {
+    if (beaconRef.current) {
+      const pulse = Math.pow(0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 0.95), 7)
+      beaconRef.current.scale.setScalar(0.85 + pulse * 0.7)
+    }
+  })
+
+  return (
+    <group position={[-11.5, -14, -68]}>
+      {/* Base monumental pedestal */}
+      <mesh position={[0, 6, 0]}>
+        <cylinderGeometry args={[4.6, 7.2, 12, 8]} />
+        <meshStandardMaterial color="#191b2e" roughness={0.62} metalness={0.58} />
+      </mesh>
+      {/* Mid tapered glass needle */}
+      <mesh position={[0, 22, 0]}>
+        <cylinderGeometry args={[2.1, 4.4, 24, 8]} />
+        <meshStandardMaterial color="#162038" roughness={0.22} metalness={0.86} />
+      </mesh>
+      {/* Lotus-inspired flared observation crown rings */}
+      <mesh position={[0, 32, 0]}>
+        <cylinderGeometry args={[4.1, 2.2, 3.6, 12]} />
+        <meshStandardMaterial color="#232842" roughness={0.34} metalness={0.82} />
+      </mesh>
+      <mesh position={[0, 34.4, 0]}>
+        <cylinderGeometry args={[2.4, 4.1, 2.2, 12]} />
+        <meshStandardMaterial color="#1b2238" roughness={0.28} metalness={0.85} />
+      </mesh>
+      <mesh position={[0, 33.8, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[4.15, 0.14, 8, 24]} />
+        <meshBasicMaterial color={ringHdr} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 25.5, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[3.25, 0.1, 8, 24]} />
+        <meshBasicMaterial color={cyanRingHdr} toneMapped={false} />
+      </mesh>
+      {/* Upper spire mast & red aviation beacon */}
+      <mesh position={[0, 44, 0]}>
+        <cylinderGeometry args={[0.08, 0.65, 18, 8]} />
+        <meshStandardMaterial color="#3c4666" roughness={0.38} metalness={0.84} />
+      </mesh>
+      <mesh ref={beaconRef} position={[0, 53.2, 0]}>
+        <sphereGeometry args={[0.38, 10, 10]} />
+        <meshBasicMaterial color={beaconHdr} toneMapped={false} />
+      </mesh>
+      <pointLight position={[0, 34, 6]} color={fogColor} intensity={0} />
+    </group>
+  )
+}
+
+export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0165, lightningRef }) {
   const hvacRef = useRef()
   const antennaRef = useRef()
   const beaconRef = useRef()
@@ -163,7 +228,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
   const billboardFrameRef = useRef()
   const billboardFaceRef = useRef()
   const trafficRef = useRef()
-  const trainRef = useRef()
+  const flyersRef = useRef()
 
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const tmpFogColor = useMemo(() => new THREE.Color(fogColor), [])
@@ -173,10 +238,8 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
   const amberBeaconBase = useMemo(() => new THREE.Color('#ff9d4a').multiplyScalar(1.25), [])
   const headlightColor = useMemo(() => new THREE.Color('#ffdca0').multiplyScalar(1.45), [])
   const taillightColor = useMemo(() => new THREE.Color('#ff4936').multiplyScalar(1.55), [])
-  const trainWindowColor = useMemo(() => new THREE.Color('#ffdea0').multiplyScalar(1.38), [])
-  const trainStripeColor = useMemo(() => new THREE.Color('#ff6e4f').multiplyScalar(1.42), [])
-  const trainHeadColor = useMemo(() => new THREE.Color('#fff2d4').multiplyScalar(1.85), [])
-  const railGlowColor = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.22), [])
+  const flyerCyanHdr = useMemo(() => new THREE.Color('#5ce1ff').multiplyScalar(1.35), [])
+  const flyerRedHdr = useMemo(() => new THREE.Color('#ff4a38').multiplyScalar(1.55), [])
 
   // Soft vertical atmospheric haze texture separating foreground rooftop, midground, and distant skyline
   const hazeTex = useMemo(() => {
@@ -233,7 +296,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
     [billboardAtlas]
   )
 
-  // Deterministic architectural skyline grouped into 4 archetypes + physically grounded rooftop silhouettes
+  // Deterministic architectural skyline grouped into 5 archetypes + physically grounded rooftop silhouettes
   const {
     groupedTowers,
     hvacList,
@@ -245,7 +308,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
     billboardOffsets,
     cableGeo,
   } = useMemo(() => {
-    const groups = [[], [], [], []]
+    const groups = [[], [], [], [], []]
     const allTowers = []
     const hvacs = []
     const antennas = []
@@ -270,20 +333,20 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
       const z = -Math.cos(spread) * radius - 9.5
       const valley = Math.min(1, Math.abs(spread) / 0.42)
 
-      // Pick archetype with rich variety (favor setback & chamfered tall towers on skyline flanks)
       const archRoll = rand()
       let archIdx = 0
-      if (archRoll < 0.34) archIdx = 0       // Multi-tiered Setback Skyscraper
-      else if (archRoll < 0.60) archIdx = 1  // Chamfered Glass High-Rise
-      else if (archRoll < 0.82) archIdx = 2  // L-Shaped Brutalist Complex
-      else archIdx = 3                       // Twin Towers w/ Skybridge
+      if (archRoll < 0.25) archIdx = 0       // Multi-tiered Setback Skyscraper
+      else if (archRoll < 0.47) archIdx = 1  // Chamfered Glass High-Rise
+      else if (archRoll < 0.66) archIdx = 2  // L-Shaped Brutalist Complex
+      else if (archRoll < 0.82) archIdx = 3  // Twin Towers w/ Skybridge
+      else archIdx = 4                       // Industrial Brutalist Arcology
 
       const baseW = archIdx === 3 ? 6.0 + rand() * 2.8 : 3.6 + rand() * 4.4
       const baseD = 3.4 + rand() * 4.2
       const h = 11.5 + rand() * 14 + valley * (9 + rand() * 20) + (ring === 2 ? 5.5 : 0)
       const yaw = (rand() - 0.5) * 0.52 + (archIdx === 3 ? Math.atan2(-x, -z) * 0.4 : 0)
       const towerSeed = rand()
-      const colorTemp = rand() // 0 = warm tungsten bias, 1 = cool fluorescent bias
+      const colorTemp = rand()
 
       const tw = { x, z, w: baseW, h, d: baseD, yaw, seed: towerSeed, colorTemp, archIdx, topY: BASE_Y + h }
       groups[archIdx].push(tw)
@@ -291,7 +354,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
 
       const arch = archetypes[archIdx]
 
-      // Anchor rooftop HVAC units, communication dishes, or elevated water tanks on exact roofSpots
       arch.roofSpots.forEach(([lx, ly, lz, maxScale], spotIdx) => {
         const p = towerLocalToWorld(tw, lx, ly, lz)
         const sBase = Math.min(baseW, baseD) * maxScale
@@ -324,7 +386,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
         }
       })
 
-      // Tall tapered spire antennas + red aviation obstruction beacons on peak spireSpots
       arch.spireSpots.forEach(([lx, ly, lz]) => {
         const shouldAddSpire = h > 21 || rand() > 0.42
         if (shouldAddSpire) {
@@ -341,7 +402,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
         }
       })
 
-      // Helipad pads on flat upper decks of select large towers
       if (arch.helipadSpots.length > 0 && rand() > 0.58 && radius < 62 && baseW > 4.2) {
         const [lx, ly, lz, rad] = arch.helipadSpots[0]
         const p = towerLocalToWorld(tw, lx, ly, lz)
@@ -355,7 +415,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
         })
       }
 
-      // Glowing distant holographic billboards anchored cleanly on tower shoulders
       if (rand() > 0.64 && radius < 56 && h < 30) {
         const bw = 2.3 + rand() * 1.8
         const bh = bw * 0.58
@@ -373,7 +432,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
       }
     }
 
-    // Connect nearby skyline towers with sagging catenary utility cables
     for (let i = 0; i < allTowers.length; i += 1) {
       const a = allTowers[i]
       for (let j = i + 1; j < allTowers.length; j += 1) {
@@ -426,6 +484,23 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
       }
     })
   }, [])
+
+  // Restrained distant flying vehicles (spinners) cruising high aerial lanes
+  const flyerData = useMemo(
+    () =>
+      Array.from({ length: FLYER_COUNT }, (_, i) => {
+        const dir = i % 2 === 0 ? 1 : -1
+        return {
+          x: -55 + (i / FLYER_COUNT) * 110,
+          baseY: 7.5 + (i % 4) * 2.8,
+          z: -26 - (i % 3) * 10,
+          speed: (3.2 + (i % 3) * 1.1) * dir,
+          phase: i * 1.7,
+          dir,
+        }
+      }),
+    []
+  )
 
   useEffect(() => {
     if (hvacRef.current && hvacList.length > 0) {
@@ -545,6 +620,14 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
     if (trafficRef.current.instanceColor) trafficRef.current.instanceColor.needsUpdate = true
   }, [trafficData, headlightColor, taillightColor])
 
+  useEffect(() => {
+    if (!flyersRef.current) return
+    for (let i = 0; i < FLYER_COUNT; i += 1) {
+      flyersRef.current.setColorAt(i, flyerData[i].dir > 0 ? flyerCyanHdr : flyerRedHdr)
+    }
+    if (flyersRef.current.instanceColor) flyersRef.current.instanceColor.needsUpdate = true
+  }, [flyerData, flyerCyanHdr, flyerRedHdr])
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
@@ -568,7 +651,6 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
     billboardUniforms.uFogColor.value.copy(towerUniforms.uFogColor.value)
     billboardUniforms.uFogDensity.value = towerUniforms.uFogDensity.value
 
-    // Slow-blinking red aviation warning beacons on the tallest skyscrapers
     if (beaconRef.current && antennaList.length > 0) {
       for (let i = 0; i < antennaList.length; i += 1) {
         const a = antennaList[i]
@@ -600,15 +682,30 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
       trafficRef.current.instanceMatrix.needsUpdate = true
     }
 
-    if (trainRef.current) {
-      const cycle = (t * 0.068) % 1
-      trainRef.current.position.x = -58 + cycle * 116
+    // Smooth cruising distant aerial vehicles (spinners)
+    if (flyersRef.current) {
+      for (let i = 0; i < FLYER_COUNT; i += 1) {
+        const f = flyerData[i]
+        f.x += f.speed * dt
+        if (f.x > 64) f.x = -64
+        if (f.x < -64) f.x = 64
+        const y = f.baseY + Math.sin(t * 0.6 + f.phase) * 0.45
+        dummy.position.set(f.x, y, f.z)
+        dummy.rotation.set(0, 0, Math.sin(t * 0.6 + f.phase) * 0.05 * f.dir)
+        dummy.scale.set(0.95, 0.14, 0.24)
+        dummy.updateMatrix()
+        flyersRef.current.setMatrixAt(i, dummy.matrix)
+      }
+      flyersRef.current.instanceMatrix.needsUpdate = true
     }
   })
 
   return (
     <group>
-      {/* 4 instanced architectural skyscraper archetypes (4 draw calls total!) */}
+      {/* Distant Neo Delhi 2099 cyber-lotus spire monument */}
+      <NeoDelhiLandmark fogColor={fogColor} />
+
+      {/* 5 instanced architectural skyscraper archetypes (5 draw calls total!) */}
       {archetypes.map((arch, idx) => (
         <ArchetypeInstancedMesh
           key={idx}
@@ -676,7 +773,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
         </>
       )}
 
-      {/* Instanced glowing distant billboards */}
+      {/* Instanced animated distant billboard ads */}
       {billboardList.length > 0 && (
         <>
           <instancedMesh ref={billboardFrameRef} args={[null, null, billboardList.length]} frustumCulled={false}>
@@ -700,81 +797,39 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
         <meshBasicMaterial color="#0b111b" />
       </mesh>
 
-      {/* Elevated rail viaduct spanning the dusk horizon */}
-      <group position={[0, 1.4, -27]}>
-        <mesh>
-          <boxGeometry args={[106, 0.65, 1.8]} />
-          <meshStandardMaterial color="#192230" roughness={0.82} metalness={0.42} />
-        </mesh>
-        <mesh position={[0, 0.34, 0.91]}>
-          <boxGeometry args={[106, 0.06, 0.06]} />
-          <meshBasicMaterial color={railGlowColor} toneMapped={false} />
-        </mesh>
-        {[-38, -22, -6, 10, 26, 42].map((px) => (
-          <mesh key={px} position={[px, -8.5, 0]}>
-            <boxGeometry args={[1.15, 17, 1.3]} />
-            <meshStandardMaterial color="#151d29" roughness={0.88} metalness={0.28} />
-          </mesh>
-        ))}
+      {/* Redesigned Japanese-inspired aerodynamic Neo Delhi 2099 bullet metro & viaduct */}
+      <MetroTrain position={[0, 1.4, -27]} />
 
-        {/* Animated sky-train (7 cars) */}
-        <group ref={trainRef} position={[-20, 0.85, 0]}>
-          {Array.from({ length: 7 }, (_, i) => (
-            <group key={i} position={[-i * 3.15, 0, 0]}>
-              <mesh>
-                <boxGeometry args={[2.9, 1.02, 0.95]} />
-                <meshStandardMaterial color="#c9d4e6" roughness={0.34} metalness={0.5} />
-              </mesh>
-              <mesh position={[0, -0.25, 0.49]}>
-                <boxGeometry args={[2.86, 0.14, 0.03]} />
-                <meshBasicMaterial color={trainStripeColor} toneMapped={false} />
-              </mesh>
-              {[-0.95, -0.32, 0.32, 0.95].map((wx) => (
-                <mesh key={wx} position={[wx, 0.12, 0.49]}>
-                  <boxGeometry args={[0.48, 0.32, 0.03]} />
-                  <meshBasicMaterial color={trainWindowColor} toneMapped={false} />
-                </mesh>
-              ))}
-            </group>
-          ))}
-          <mesh position={[1.5, -0.05, 0]}>
-            <sphereGeometry args={[0.16, 10, 10]} />
-            <meshBasicMaterial color={trainHeadColor} toneMapped={false} />
-          </mesh>
-          <pointLight position={[2.2, 0.2, 1.2]} color="#ffd180" intensity={18} distance={16} decay={2} />
-        </group>
-      </group>
-
-      {/* Subtle depth-based atmospheric haze layers separating foreground, midground, and distant skyline */}
+      {/* Subtle depth-based atmospheric haze layers tinted purple-indigo & dusk orange */}
       <mesh position={[0, 3.8, -16.5]}>
         <planeGeometry args={[96, 18]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0d192a' : weather === 'drizzle' ? '#132238' : '#1b263b'}
+          color={weather === 'storm' ? '#0d1424' : weather === 'drizzle' ? '#161b30' : '#231a34'}
           transparent
-          opacity={weather === 'storm' ? 0.22 : 0.13}
+          opacity={weather === 'storm' ? 0.22 : 0.14}
           depthWrite={false}
           fog={false}
         />
       </mesh>
-      <mesh position={[0, 5.2, -31.5]}>
-        <planeGeometry args={[128, 26]} />
+      <mesh position={[0, 5.4, -32]}>
+        <planeGeometry args={[132, 26]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#0c1624' : weather === 'drizzle' ? '#18243a' : '#2a2b40'}
+          color={weather === 'storm' ? '#0c1220' : weather === 'drizzle' ? '#1b1d34' : '#3d243b'}
           transparent
-          opacity={weather === 'storm' ? 0.28 : 0.18}
+          opacity={weather === 'storm' ? 0.28 : 0.20}
           depthWrite={false}
           fog={false}
         />
       </mesh>
-      <mesh position={[0, 7.0, -49]}>
-        <planeGeometry args={[164, 34]} />
+      <mesh position={[0, 7.2, -52]}>
+        <planeGeometry args={[172, 36]} />
         <meshBasicMaterial
           map={hazeTex}
-          color={weather === 'storm' ? '#09111c' : '#352b3e'}
+          color={weather === 'storm' ? '#090e1a' : '#582e36'}
           transparent
-          opacity={weather === 'storm' ? 0.34 : 0.23}
+          opacity={weather === 'storm' ? 0.34 : 0.26}
           depthWrite={false}
           fog={false}
         />
@@ -782,6 +837,12 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172
 
       {/* Slow-moving distant city traffic light trails */}
       <instancedMesh ref={trafficRef} args={[null, null, TRAFFIC_COUNT]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+
+      {/* Distant cruising aerial vehicles (spinners) */}
+      <instancedMesh ref={flyersRef} args={[null, null, FLYER_COUNT]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
