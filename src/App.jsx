@@ -56,6 +56,7 @@ export default function App() {
   const [weather, setWeather] = useState('dusk')
   const [quality, setQuality] = useState(() => readInitialQuality(hwTier))
   const [terminalOpen, setTerminalOpen] = useState(false)
+  const [vendingOpen, setVendingOpen] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
   useSmoothScroll()
 
@@ -100,7 +101,7 @@ export default function App() {
     ambientAudio.setWeather(weather)
   }, [weather])
 
-  // Keyboard shortcut: Ctrl+K or backtick (`) opens the rooftop terminal
+  // Keyboard shortcuts: Ctrl+K / ` opens terminal, E inspects vending machine, Esc exits inspect
   useEffect(() => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName
@@ -111,16 +112,28 @@ export default function App() {
       } else if (e.key === '`' && !inField) {
         e.preventDefault()
         setTerminalOpen((v) => !v)
+      } else if (!inField && !terminalOpen && e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        ambientAudio.playUiClick(520)
+        setVendingOpen((v) => !v)
+      } else if (e.key === 'Escape' && vendingOpen && !terminalOpen) {
+        setVendingOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [terminalOpen, vendingOpen])
 
   return (
     <div className="relative isolate min-h-screen text-[#f4f7fb]">
       <Suspense fallback={<ShinkaiFallback weather={weather} />}>
-        <ShinkaiScene pointerRef={pointerRef} weather={weather} quality={quality} />
+        <ShinkaiScene
+          pointerRef={pointerRef}
+          weather={weather}
+          quality={quality}
+          inspectVending={vendingOpen}
+          onInspectVending={() => setVendingOpen(true)}
+        />
       </Suspense>
 
       <LensRaindrops weather={weather} />
@@ -138,11 +151,7 @@ export default function App() {
       />
 
       <main className="relative z-10">
-        <Hero
-          weather={weather}
-          onOpenTerminal={() => setTerminalOpen(true)}
-          onCycleWeather={cycleWeather}
-        />
+        <Hero onOpenTerminal={() => setTerminalOpen(true)} inspectVending={vendingOpen} />
         <About />
         <Journey />
         <Projects />
@@ -155,6 +164,9 @@ export default function App() {
       <Footer />
 
       <VendingMachine
+        open={vendingOpen}
+        onToggle={() => setVendingOpen((v) => !v)}
+        onClose={() => setVendingOpen(false)}
         weather={weather}
         onCycleWeather={cycleWeather}
         onOpenTerminal={() => setTerminalOpen(true)}

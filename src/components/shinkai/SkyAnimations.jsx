@@ -65,12 +65,13 @@ export default function SkyAnimations({ weather }) {
       })
     }
 
-    // Out-of-phase blinking skyscraper aviation strobes
+    // Slow-blinking red skyscraper aviation warning lights
     if (strobesRef.current) {
       strobesRef.current.children.forEach((mesh, i) => {
-        const blink = Math.pow(Math.max(0, Math.sin(t * 2.1 + i * 1.7)), 6)
-        mesh.material.opacity = 0.2 + blink * 0.8
-        mesh.scale.setScalar(0.85 + blink * 0.55)
+        const phase = t * 0.95 + i * 1.37
+        const blink = Math.pow(Math.max(0, Math.sin(phase)), 8)
+        mesh.material.opacity = 0.16 + blink * 0.84
+        mesh.scale.setScalar(0.75 + blink * 0.72)
       })
     }
 
@@ -81,7 +82,7 @@ export default function SkyAnimations({ weather }) {
         mesh.position.y = 3.9 + p * 8.1
         const ringScale = 1 - p * 0.65
         mesh.scale.set(ringScale, ringScale, ringScale)
-        mesh.material.opacity = Math.sin(p * Math.PI) * 0.78
+        mesh.material.opacity = Math.sin(p * Math.PI) * 0.72
       })
     }
   })
@@ -132,13 +133,13 @@ export default function SkyAnimations({ weather }) {
         ))}
       </group>
 
-      {/* Blinking aircraft warning strobes (HDR linear values for crisp selective bloom) */}
+      {/* Slow-blinking red aviation warning beacons on distant skyscrapers */}
       <group ref={strobesRef}>
         {strobePositions.map((pos, i) => (
           <mesh key={i} position={pos}>
-            <sphereGeometry args={[0.18, 8, 8]} />
+            <sphereGeometry args={[0.2, 10, 10]} />
             <meshBasicMaterial
-              color={i % 2 === 0 ? [2.2, 0.35, 0.2] : [2.1, 1.35, 0.45]}
+              color={[2.0, 0.22, 0.14]}
               transparent
               opacity={0.6}
               depthWrite={false}

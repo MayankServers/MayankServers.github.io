@@ -280,6 +280,15 @@ main > section:not(:last-child)::before {
   animation: pulse-ring 2.2s infinite;
 }
 
+/* Subtle hover glow pulse on the Inspect Vending [E] pill */
+@keyframes vending-pulse {
+  0%, 100% { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(255, 122, 89, 0.35); }
+  50% { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 0 7px rgba(255, 122, 89, 0); }
+}
+.vending-pill:hover {
+  animation: vending-pulse 1.8s ease-in-out infinite;
+}
+
 /* Subtle warm headline shimmer */
 @keyframes coral-shimmer {
   0%, 100% { background-position: 0% 50%; }

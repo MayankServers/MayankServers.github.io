@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { skylineWindowVertexShader, skylineWindowFragmentShader } from './shaders/skylineWindowShader.js'
-import { createBrutalistFacadeMaps, createBillboardAtlasTexture, disposeMapSet } from './textures.js'
+import { createSkylineArchetypes, disposeSkylineArchetypes } from './skylineGeometry.js'
+import { createBillboardAtlasTexture, createHelipadTexture } from './textures.js'
 
-const TOWER_COUNT = 78
+const TOWER_COUNT = 84
 const TRAFFIC_COUNT = 54
+const BASE_Y = -12
 
 const billboardVert = /* glsl */ `
   attribute vec2 aAtlasOffset;
@@ -27,7 +29,7 @@ const billboardFrag = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
   void main() {
-    vec3 col = texture2D(uAtlas, vUv).rgb * 1.48;
+    vec3 col = texture2D(uAtlas, vUv).rgb * 1.32;
     float scan = 0.9 + 0.1 * sin(vUv.y * 210.0 + uTime * 3.0);
     col *= scan;
     float dist = length(cameraPosition - vWorldPos);
@@ -87,13 +89,77 @@ function buildCatenaryGeometry(spans, segments = 12, radius = 0.025) {
   return geo
 }
 
-export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015, lightningRef }) {
-  const towersRef = useRef()
+// Convert a normalized local tower anchor [lx, ly, lz] into world coordinates for a tower instance.
+function towerLocalToWorld(tw, lx, ly, lz) {
+  const sx = lx * tw.w
+  const sy = ly * tw.h
+  const sz = lz * tw.d
+  const cos = Math.cos(tw.yaw)
+  const sin = Math.sin(tw.yaw)
+  return {
+    x: tw.x + sx * cos + sz * sin,
+    y: BASE_Y + sy,
+    z: tw.z - sx * sin + sz * cos,
+  }
+}
+
+function ArchetypeInstancedMesh({ geometry, instances, uniforms }) {
+  const ref = useRef()
+  const dummy = useMemo(() => new THREE.Object3D(), [])
+
+  const { seeds, colorTemps, tierHeights } = useMemo(() => {
+    const n = instances.length
+    const sArr = new Float32Array(n)
+    const tArr = new Float32Array(n)
+    const hArr = new Float32Array(n * 3)
+    instances.forEach((tw, i) => {
+      sArr[i] = tw.seed
+      tArr[i] = tw.colorTemp
+      hArr[i * 3 + 0] = tw.w
+      hArr[i * 3 + 1] = tw.h
+      hArr[i * 3 + 2] = tw.d
+    })
+    return { seeds: sArr, colorTemps: tArr, tierHeights: hArr }
+  }, [instances])
+
+  useEffect(() => {
+    const mesh = ref.current
+    if (!mesh || instances.length === 0) return
+    instances.forEach((tw, i) => {
+      dummy.position.set(tw.x, BASE_Y, tw.z)
+      dummy.rotation.set(0, tw.yaw, 0)
+      dummy.scale.set(tw.w, tw.h, tw.d)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1))
+    mesh.geometry.setAttribute('aColorTemp', new THREE.InstancedBufferAttribute(colorTemps, 1))
+    mesh.geometry.setAttribute('aTierHeight', new THREE.InstancedBufferAttribute(tierHeights, 3))
+  }, [instances, seeds, colorTemps, tierHeights, dummy])
+
+  if (instances.length === 0) return null
+
+  return (
+    <instancedMesh ref={ref} args={[geometry, null, instances.length]} frustumCulled={false}>
+      <shaderMaterial
+        vertexShader={skylineWindowVertexShader}
+        fragmentShader={skylineWindowFragmentShader}
+        uniforms={uniforms}
+      />
+    </instancedMesh>
+  )
+}
+
+export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.0172, lightningRef }) {
   const hvacRef = useRef()
   const antennaRef = useRef()
   const beaconRef = useRef()
   const waterTowerRef = useRef()
   const waterCapRef = useRef()
+  const dishRef = useRef()
+  const helipadRef = useRef()
+  const helipadRimRef = useRef()
   const billboardFrameRef = useRef()
   const billboardFaceRef = useRef()
   const trafficRef = useRef()
@@ -101,22 +167,47 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
 
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const tmpFogColor = useMemo(() => new THREE.Color(fogColor), [])
-  const headlightColor = useMemo(() => new THREE.Color('#ffe4ad').multiplyScalar(1.8), [])
-  const taillightColor = useMemo(() => new THREE.Color('#ff593f').multiplyScalar(1.85), [])
-  const trainWindowColor = useMemo(() => new THREE.Color('#ffdea0').multiplyScalar(1.75), [])
-  const trainStripeColor = useMemo(() => new THREE.Color('#ff6e4f').multiplyScalar(1.7), [])
-  const trainHeadColor = useMemo(() => new THREE.Color('#fff2d4').multiplyScalar(2.4), [])
-  const railGlowColor = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.45), [])
+  const tmpBeaconColor = useMemo(() => new THREE.Color(), [])
+  const redBeaconBase = useMemo(() => new THREE.Color('#ff261c').multiplyScalar(1.95), [])
+  const redBeaconDim = useMemo(() => new THREE.Color('#2d0706'), [])
+  const amberBeaconBase = useMemo(() => new THREE.Color('#ff9d4a').multiplyScalar(1.25), [])
+  const headlightColor = useMemo(() => new THREE.Color('#ffdca0').multiplyScalar(1.45), [])
+  const taillightColor = useMemo(() => new THREE.Color('#ff4936').multiplyScalar(1.55), [])
+  const trainWindowColor = useMemo(() => new THREE.Color('#ffdea0').multiplyScalar(1.38), [])
+  const trainStripeColor = useMemo(() => new THREE.Color('#ff6e4f').multiplyScalar(1.42), [])
+  const trainHeadColor = useMemo(() => new THREE.Color('#fff2d4').multiplyScalar(1.85), [])
+  const railGlowColor = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.22), [])
 
-  const facadeMaps = useMemo(() => createBrutalistFacadeMaps(), [])
+  // Soft vertical atmospheric haze texture separating foreground rooftop, midground, and distant skyline
+  const hazeTex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 4
+    c.height = 128
+    const ctx = c.getContext('2d')
+    const g = ctx.createLinearGradient(0, 0, 0, 128)
+    g.addColorStop(0.0, 'rgba(255,255,255,0)')
+    g.addColorStop(0.45, 'rgba(255,255,255,0.45)')
+    g.addColorStop(0.75, 'rgba(255,255,255,0.85)')
+    g.addColorStop(1.0, 'rgba(255,255,255,0.22)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 4, 128)
+    const tex = new THREE.CanvasTexture(c)
+    tex.needsUpdate = true
+    return tex
+  }, [])
+
+  const archetypes = useMemo(() => createSkylineArchetypes(), [])
   const billboardAtlas = useMemo(() => createBillboardAtlasTexture(), [])
+  const helipadTex = useMemo(() => createHelipadTexture(), [])
 
   useEffect(() => {
     return () => {
-      disposeMapSet(facadeMaps)
+      disposeSkylineArchetypes(archetypes)
       billboardAtlas.dispose()
+      helipadTex.dispose()
+      hazeTex.dispose()
     }
-  }, [facadeMaps, billboardAtlas])
+  }, [archetypes, billboardAtlas, helipadTex, hazeTex])
 
   const towerUniforms = useMemo(
     () => ({
@@ -126,12 +217,9 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
       uLightning: { value: 0 },
       uFogColor: { value: new THREE.Color(fogColor) },
       uFogDensity: { value: fogDensity },
-      uFacadeMap: { value: facadeMaps.map },
-      uEmissiveMap: { value: facadeMaps.emissiveMap },
-      uRoughMap: { value: facadeMaps.roughnessMap },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [facadeMaps]
+    []
   )
 
   const billboardUniforms = useMemo(
@@ -145,124 +233,176 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
     [billboardAtlas]
   )
 
-  // Deterministic brutalist skyline + instanced rooftop clutter + catenary utility spans
-  const { towerData, towerColors, hvacList, antennaList, waterTowerList, billboardList, billboardOffsets, cableGeo } =
-    useMemo(() => {
-      const data = []
-      const colors = new Float32Array(TOWER_COUNT * 3)
-      const hvacs = []
-      const antennas = []
-      const waterTowers = []
-      const billboards = []
-      const bOffsets = []
-      const spans = []
+  // Deterministic architectural skyline grouped into 4 archetypes + physically grounded rooftop silhouettes
+  const {
+    groupedTowers,
+    hvacList,
+    antennaList,
+    waterTowerList,
+    dishList,
+    helipadList,
+    billboardList,
+    billboardOffsets,
+    cableGeo,
+  } = useMemo(() => {
+    const groups = [[], [], [], []]
+    const allTowers = []
+    const hvacs = []
+    const antennas = []
+    const waterTowers = []
+    const dishes = []
+    const helipads = []
+    const billboards = []
+    const bOffsets = []
+    const spans = []
 
-      const palette = [
-        new THREE.Color('#273142'),
-        new THREE.Color('#2e3748'),
-        new THREE.Color('#252e3c'),
-        new THREE.Color('#303949'),
-      ]
+    let seed = 4219
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647
+      return (seed - 1) / 2147483646
+    }
 
-      let seed = 4219
-      const rand = () => {
-        seed = (seed * 16807) % 2147483647
-        return (seed - 1) / 2147483646
-      }
+    for (let i = 0; i < TOWER_COUNT; i += 1) {
+      const spread = (i / TOWER_COUNT) * Math.PI * 1.18 - Math.PI * 0.59
+      const ring = i % 3
+      const radius = 26 + rand() * 34 + ring * 8.5
+      const x = Math.sin(spread) * radius * 1.24
+      const z = -Math.cos(spread) * radius - 9.5
+      const valley = Math.min(1, Math.abs(spread) / 0.42)
 
-      for (let i = 0; i < TOWER_COUNT; i += 1) {
-        const spread = (i / TOWER_COUNT) * Math.PI * 1.15 - Math.PI * 0.575
-        const radius = 26 + rand() * 34 + (i % 3) * 7
-        const x = Math.sin(spread) * radius * 1.24
-        const z = -Math.cos(spread) * radius - 9
-        const w = 3.0 + rand() * 4.8
-        const d = 3.0 + rand() * 4.8
-        const valley = Math.min(1, Math.abs(spread) / 0.42)
-        const h = 8 + rand() * 14 + valley * (8 + rand() * 18)
-        const topY = h / 2 - 12 + h / 2
-        const tw = { x, z, w, h, d, y: h / 2 - 12, topY }
-        data.push(tw)
-        palette[Math.floor(rand() * palette.length)].toArray(colors, i * 3)
+      // Pick archetype with rich variety (favor setback & chamfered tall towers on skyline flanks)
+      const archRoll = rand()
+      let archIdx = 0
+      if (archRoll < 0.34) archIdx = 0       // Multi-tiered Setback Skyscraper
+      else if (archRoll < 0.60) archIdx = 1  // Chamfered Glass High-Rise
+      else if (archRoll < 0.82) archIdx = 2  // L-Shaped Brutalist Complex
+      else archIdx = 3                       // Twin Towers w/ Skybridge
 
-        // Scatter 1–2 rooftop HVAC units per tower
-        const hCount = rand() > 0.35 ? 2 : 1
-        for (let k = 0; k < hCount; k += 1) {
+      const baseW = archIdx === 3 ? 6.0 + rand() * 2.8 : 3.6 + rand() * 4.4
+      const baseD = 3.4 + rand() * 4.2
+      const h = 11.5 + rand() * 14 + valley * (9 + rand() * 20) + (ring === 2 ? 5.5 : 0)
+      const yaw = (rand() - 0.5) * 0.52 + (archIdx === 3 ? Math.atan2(-x, -z) * 0.4 : 0)
+      const towerSeed = rand()
+      const colorTemp = rand() // 0 = warm tungsten bias, 1 = cool fluorescent bias
+
+      const tw = { x, z, w: baseW, h, d: baseD, yaw, seed: towerSeed, colorTemp, archIdx, topY: BASE_Y + h }
+      groups[archIdx].push(tw)
+      allTowers.push(tw)
+
+      const arch = archetypes[archIdx]
+
+      // Anchor rooftop HVAC units, communication dishes, or elevated water tanks on exact roofSpots
+      arch.roofSpots.forEach(([lx, ly, lz, maxScale], spotIdx) => {
+        const p = towerLocalToWorld(tw, lx, ly, lz)
+        const sBase = Math.min(baseW, baseD) * maxScale
+        const roll = rand()
+        if (roll < 0.46) {
           hvacs.push({
-            x: x + (rand() - 0.5) * w * 0.58,
-            y: topY + 0.36,
-            z: z + (rand() - 0.5) * d * 0.58,
-            sx: 0.65 + rand() * 0.85,
-            sy: 0.5 + rand() * 0.55,
-            sz: 0.55 + rand() * 0.7,
-            ry: rand() * Math.PI,
+            x: p.x,
+            y: p.y + 0.32,
+            z: p.z,
+            sx: 0.6 + sBase * 0.9,
+            sy: 0.48 + rand() * 0.45,
+            sz: 0.55 + sBase * 0.8,
+            ry: yaw + (spotIdx % 2) * 1.1,
           })
-        }
-
-        // Tall broadcast antennas + HDR aviation beacons
-        if (rand() > 0.38) {
-          const ah = 2.6 + rand() * 4.8
-          const ax = x + (rand() - 0.5) * w * 0.55
-          const az = z + (rand() - 0.5) * d * 0.55
-          antennas.push({ x: ax, y: topY + ah / 2, z: az, h: ah, top: topY + ah })
-        }
-
-        // Elevated water towers on selected brutalist roofs
-        if (rand() > 0.66) {
+        } else if (roll < 0.72) {
+          dishes.push({
+            x: p.x,
+            y: p.y + 0.48,
+            z: p.z,
+            s: 0.62 + rand() * 0.45,
+            ry: Math.atan2(-x, -z) + (rand() - 0.5) * 0.6,
+          })
+        } else if (archIdx !== 3 && h < 31) {
           waterTowers.push({
-            x: x + (rand() - 0.5) * w * 0.42,
-            y: topY + 1.15,
-            z: z + (rand() - 0.5) * d * 0.42,
-            r: 0.62 + rand() * 0.38,
+            x: p.x,
+            y: p.y + 0.82,
+            z: p.z,
+            r: 0.48 + rand() * 0.32,
           })
         }
+      })
 
-        // Glowing holographic billboards facing the rooftop deck
-        if (rand() > 0.56 && radius < 58) {
-          const bw = 2.4 + rand() * 1.9
-          const bh = bw * 0.58
-          const yaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.35
-          const tile = Math.floor(rand() * 4)
-          billboards.push({
-            x: x + Math.sin(yaw) * (d * 0.25),
-            y: topY + bh * 0.55 + 0.35,
-            z: z + Math.cos(yaw) * (d * 0.25),
-            bw,
-            bh,
-            yaw,
+      // Tall tapered spire antennas + red aviation obstruction beacons on peak spireSpots
+      arch.spireSpots.forEach(([lx, ly, lz]) => {
+        const shouldAddSpire = h > 21 || rand() > 0.42
+        if (shouldAddSpire) {
+          const p = towerLocalToWorld(tw, lx, ly, lz)
+          const ah = 2.8 + (h > 28 ? 3.2 : 1.0) + rand() * 3.8
+          antennas.push({
+            x: p.x,
+            y: p.y + ah * 0.5,
+            z: p.z,
+            h: ah,
+            top: p.y + ah,
+            isTall: p.y + ah > 13.5,
           })
-          bOffsets.push((tile % 2) * 0.5, Math.floor(tile / 2) * 0.5)
         }
+      })
+
+      // Helipad pads on flat upper decks of select large towers
+      if (arch.helipadSpots.length > 0 && rand() > 0.58 && radius < 62 && baseW > 4.2) {
+        const [lx, ly, lz, rad] = arch.helipadSpots[0]
+        const p = towerLocalToWorld(tw, lx, ly, lz)
+        const hr = Math.min(baseW, baseD) * rad
+        helipads.push({
+          x: p.x,
+          y: p.y + 0.04,
+          z: p.z,
+          r: hr,
+          ry: yaw,
+        })
       }
 
-      // Connect nearby skyline towers with sagging catenary utility cables
-      for (let i = 0; i < data.length; i += 1) {
-        const a = data[i]
-        for (let j = i + 1; j < data.length; j += 1) {
-          const b = data[j]
-          const dist = Math.hypot(a.x - b.x, a.z - b.z)
-          if (dist > 6 && dist < 13.5 && Math.abs(a.topY - b.topY) < 7 && spans.length < 34) {
-            const ya = a.topY - 0.35 - rand() * 1.6
-            const yb = b.topY - 0.35 - rand() * 1.6
-            spans.push([
-              [a.x, ya, a.z],
-              [b.x, yb, b.z],
-              0.7 + dist * 0.08,
-            ])
-          }
+      // Glowing distant holographic billboards anchored cleanly on tower shoulders
+      if (rand() > 0.64 && radius < 56 && h < 30) {
+        const bw = 2.3 + rand() * 1.8
+        const bh = bw * 0.58
+        const byaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.28
+        const tile = Math.floor(rand() * 4)
+        billboards.push({
+          x: x + Math.sin(byaw) * (baseD * 0.36),
+          y: tw.topY + bh * 0.52 + 0.1,
+          z: z + Math.cos(byaw) * (baseD * 0.36),
+          bw,
+          bh,
+          yaw: byaw,
+        })
+        bOffsets.push((tile % 2) * 0.5, Math.floor(tile / 2) * 0.5)
+      }
+    }
+
+    // Connect nearby skyline towers with sagging catenary utility cables
+    for (let i = 0; i < allTowers.length; i += 1) {
+      const a = allTowers[i]
+      for (let j = i + 1; j < allTowers.length; j += 1) {
+        const b = allTowers[j]
+        const dist = Math.hypot(a.x - b.x, a.z - b.z)
+        if (dist > 7 && dist < 14 && Math.abs(a.topY - b.topY) < 7 && spans.length < 32) {
+          const ya = a.topY - 1.2 - rand() * 2.2
+          const yb = b.topY - 1.2 - rand() * 2.2
+          spans.push([
+            [a.x, ya, a.z],
+            [b.x, yb, b.z],
+            0.7 + dist * 0.08,
+          ])
         }
       }
+    }
 
-      return {
-        towerData: data,
-        towerColors: colors,
-        hvacList: hvacs,
-        antennaList: antennas,
-        waterTowerList: waterTowers,
-        billboardList: billboards,
-        billboardOffsets: new Float32Array(bOffsets),
-        cableGeo: buildCatenaryGeometry(spans, 12, 0.032),
-      }
-    }, [])
+    return {
+      groupedTowers: groups,
+      hvacList: hvacs,
+      antennaList: antennas,
+      waterTowerList: waterTowers,
+      dishList: dishes,
+      helipadList: helipads,
+      billboardList: billboards,
+      billboardOffsets: new Float32Array(bOffsets),
+      cableGeo: buildCatenaryGeometry(spans, 12, 0.03),
+    }
+  }, [archetypes])
 
   useEffect(() => () => cableGeo.dispose(), [cableGeo])
 
@@ -272,33 +412,23 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
       seed = (seed * 16807) % 2147483647
       return (seed - 1) / 2147483646
     }
-    return Array.from({ length: TRAFFIC_COUNT }, () => {
-      const dir = rand() > 0.5 ? 1 : -1
+    const tiers = [-1.4, -0.3, 0.9, 2.2, 4.4]
+    return Array.from({ length: TRAFFIC_COUNT }, (_, idx) => {
+      const dir = idx % 2 === 0 ? 1 : -1
+      const y = tiers[idx % tiers.length] + (rand() - 0.5) * 0.45
       return {
-        x: (rand() - 0.5) * 110,
-        y: -0.5 + rand() * 8.5,
-        z: -24 - rand() * 10,
-        speed: (3.2 + rand() * 5.2) * dir,
-        len: 0.45 + rand() * 0.65,
+        x: (rand() - 0.5) * 116,
+        y,
+        z: -24 - (idx % 4) * 3.8 - rand() * 2.5,
+        speed: (1.35 + rand() * 2.1) * dir,
+        len: 1.4 + rand() * 2.4,
         dir,
       }
     })
   }, [])
 
   useEffect(() => {
-    if (towersRef.current) {
-      towerData.forEach((tw, i) => {
-        dummy.position.set(tw.x, tw.y, tw.z)
-        dummy.rotation.set(0, 0, 0)
-        dummy.scale.set(tw.w, tw.h, tw.d)
-        dummy.updateMatrix()
-        towersRef.current.setMatrixAt(i, dummy.matrix)
-      })
-      towersRef.current.instanceMatrix.needsUpdate = true
-      towersRef.current.geometry.setAttribute('aTowerColor', new THREE.InstancedBufferAttribute(towerColors, 3))
-    }
-
-    if (hvacRef.current) {
+    if (hvacRef.current && hvacList.length > 0) {
       hvacList.forEach((u, i) => {
         dummy.position.set(u.x, u.y, u.z)
         dummy.rotation.set(0, u.ry, 0)
@@ -309,9 +439,7 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
       hvacRef.current.instanceMatrix.needsUpdate = true
     }
 
-    if (antennaRef.current && beaconRef.current) {
-      const redBeacon = new THREE.Color('#ff4e36').multiplyScalar(2.4)
-      const amberBeacon = new THREE.Color('#ffba66').multiplyScalar(2.0)
+    if (antennaRef.current && beaconRef.current && antennaList.length > 0) {
       antennaList.forEach((a, i) => {
         dummy.position.set(a.x, a.y, a.z)
         dummy.rotation.set(0, 0, 0)
@@ -320,17 +448,17 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
         antennaRef.current.setMatrixAt(i, dummy.matrix)
 
         dummy.position.set(a.x, a.top, a.z)
-        dummy.scale.setScalar(1)
+        dummy.scale.setScalar(a.isTall ? 1.4 : 0.95)
         dummy.updateMatrix()
         beaconRef.current.setMatrixAt(i, dummy.matrix)
-        beaconRef.current.setColorAt(i, i % 2 === 0 ? redBeacon : amberBeacon)
+        beaconRef.current.setColorAt(i, a.isTall ? redBeaconBase : amberBeaconBase)
       })
       antennaRef.current.instanceMatrix.needsUpdate = true
       beaconRef.current.instanceMatrix.needsUpdate = true
       if (beaconRef.current.instanceColor) beaconRef.current.instanceColor.needsUpdate = true
     }
 
-    if (waterTowerRef.current && waterCapRef.current) {
+    if (waterTowerRef.current && waterCapRef.current && waterTowerList.length > 0) {
       waterTowerList.forEach((wt, i) => {
         dummy.position.set(wt.x, wt.y, wt.z)
         dummy.rotation.set(0, 0, 0)
@@ -347,7 +475,36 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
       waterCapRef.current.instanceMatrix.needsUpdate = true
     }
 
-    if (billboardFrameRef.current && billboardFaceRef.current) {
+    if (dishRef.current && dishList.length > 0) {
+      dishList.forEach((d, i) => {
+        dummy.position.set(d.x, d.y, d.z)
+        dummy.rotation.set(0.52, d.ry, 0)
+        dummy.scale.setScalar(d.s)
+        dummy.updateMatrix()
+        dishRef.current.setMatrixAt(i, dummy.matrix)
+      })
+      dishRef.current.instanceMatrix.needsUpdate = true
+    }
+
+    if (helipadRef.current && helipadRimRef.current && helipadList.length > 0) {
+      helipadList.forEach((hp, i) => {
+        dummy.position.set(hp.x, hp.y, hp.z)
+        dummy.rotation.set(0, hp.ry, 0)
+        dummy.scale.set(hp.r, 0.14, hp.r)
+        dummy.updateMatrix()
+        helipadRef.current.setMatrixAt(i, dummy.matrix)
+
+        dummy.position.set(hp.x, hp.y + 0.08, hp.z)
+        dummy.rotation.set(Math.PI / 2, 0, hp.ry)
+        dummy.scale.set(hp.r * 0.94, hp.r * 0.94, 1)
+        dummy.updateMatrix()
+        helipadRimRef.current.setMatrixAt(i, dummy.matrix)
+      })
+      helipadRef.current.instanceMatrix.needsUpdate = true
+      helipadRimRef.current.instanceMatrix.needsUpdate = true
+    }
+
+    if (billboardFrameRef.current && billboardFaceRef.current && billboardList.length > 0) {
       billboardList.forEach((b, i) => {
         dummy.position.set(b.x, b.y, b.z)
         dummy.rotation.set(0, b.yaw, 0)
@@ -367,7 +524,18 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
         new THREE.InstancedBufferAttribute(billboardOffsets, 2)
       )
     }
-  }, [towerData, towerColors, hvacList, antennaList, waterTowerList, billboardList, billboardOffsets, dummy])
+  }, [
+    hvacList,
+    antennaList,
+    waterTowerList,
+    dishList,
+    helipadList,
+    billboardList,
+    billboardOffsets,
+    dummy,
+    redBeaconBase,
+    amberBeaconBase,
+  ])
 
   useEffect(() => {
     if (!trafficRef.current) return
@@ -400,15 +568,32 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
     billboardUniforms.uFogColor.value.copy(towerUniforms.uFogColor.value)
     billboardUniforms.uFogDensity.value = towerUniforms.uFogDensity.value
 
+    // Slow-blinking red aviation warning beacons on the tallest skyscrapers
+    if (beaconRef.current && antennaList.length > 0) {
+      for (let i = 0; i < antennaList.length; i += 1) {
+        const a = antennaList[i]
+        if (a.isTall) {
+          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 1.05 + i * 1.43), 7)
+          tmpBeaconColor.copy(redBeaconDim).lerp(redBeaconBase, pulse)
+          beaconRef.current.setColorAt(i, tmpBeaconColor)
+        } else {
+          const gentle = 0.5 + 0.5 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.78 + i * 2.1), 4)
+          tmpBeaconColor.copy(amberBeaconBase).multiplyScalar(gentle)
+          beaconRef.current.setColorAt(i, tmpBeaconColor)
+        }
+      }
+      if (beaconRef.current.instanceColor) beaconRef.current.instanceColor.needsUpdate = true
+    }
+
     if (trafficRef.current) {
       for (let i = 0; i < TRAFFIC_COUNT; i += 1) {
         const car = trafficData[i]
         car.x += car.speed * dt
-        if (car.x > 58) car.x = -58
-        if (car.x < -58) car.x = 58
+        if (car.x > 60) car.x = -60
+        if (car.x < -60) car.x = 60
         dummy.position.set(car.x, car.y, car.z)
         dummy.rotation.set(0, 0, 0)
-        dummy.scale.set(car.len, 0.075, 0.075)
+        dummy.scale.set(car.len, 0.06, 0.06)
         dummy.updateMatrix()
         trafficRef.current.setMatrixAt(i, dummy.matrix)
       }
@@ -423,56 +608,92 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
 
   return (
     <group>
-      {/* Curved instanced brutalist skyline sampling weathered concrete + ~40% dark window atlas */}
-      <instancedMesh ref={towersRef} args={[null, null, TOWER_COUNT]} frustumCulled={false}>
-        <boxGeometry args={[1, 1, 1]} />
-        <shaderMaterial
-          vertexShader={skylineWindowVertexShader}
-          fragmentShader={skylineWindowFragmentShader}
+      {/* 4 instanced architectural skyscraper archetypes (4 draw calls total!) */}
+      {archetypes.map((arch, idx) => (
+        <ArchetypeInstancedMesh
+          key={idx}
+          geometry={arch.geometry}
+          instances={groupedTowers[idx]}
           uniforms={towerUniforms}
         />
-      </instancedMesh>
+      ))}
 
-      {/* Instanced skyline rooftop HVAC units */}
-      <instancedMesh ref={hvacRef} args={[null, null, hvacList.length]} frustumCulled={false}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#2a3545" roughness={0.68} metalness={0.55} />
-      </instancedMesh>
+      {/* Instanced rooftop HVAC penthouses */}
+      {hvacList.length > 0 && (
+        <instancedMesh ref={hvacRef} args={[null, null, hvacList.length]} frustumCulled={false}>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="#212a38" roughness={0.68} metalness={0.55} />
+        </instancedMesh>
+      )}
 
-      {/* Instanced rooftop broadcast antennas + HDR blinking-tip aviation beacons */}
-      <instancedMesh ref={antennaRef} args={[null, null, antennaList.length]} frustumCulled={false}>
-        <cylinderGeometry args={[0.04, 0.1, 1, 5]} />
-        <meshStandardMaterial color="#3c4c63" metalness={0.78} roughness={0.42} />
-      </instancedMesh>
-      <instancedMesh ref={beaconRef} args={[null, null, antennaList.length]} frustumCulled={false}>
-        <sphereGeometry args={[0.14, 8, 8]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
+      {/* Instanced tapered spire antennas + slow-blinking red aviation warning beacons */}
+      {antennaList.length > 0 && (
+        <>
+          <instancedMesh ref={antennaRef} args={[null, null, antennaList.length]} frustumCulled={false}>
+            <cylinderGeometry args={[0.025, 0.12, 1, 6]} />
+            <meshStandardMaterial color="#3c4c63" metalness={0.82} roughness={0.38} />
+          </instancedMesh>
+          <instancedMesh ref={beaconRef} args={[null, null, antennaList.length]} frustumCulled={false}>
+            <sphereGeometry args={[0.16, 8, 8]} />
+            <meshBasicMaterial toneMapped={false} />
+          </instancedMesh>
+        </>
+      )}
 
-      {/* Instanced rooftop water towers */}
-      <instancedMesh ref={waterTowerRef} args={[null, null, waterTowerList.length]} frustumCulled={false}>
-        <cylinderGeometry args={[1, 1, 1, 12]} />
-        <meshStandardMaterial color="#2e3b4e" roughness={0.76} metalness={0.42} />
-      </instancedMesh>
-      <instancedMesh ref={waterCapRef} args={[null, null, waterTowerList.length]} frustumCulled={false}>
-        <coneGeometry args={[1, 1, 12]} />
-        <meshStandardMaterial color="#1a2230" roughness={0.82} metalness={0.35} />
-      </instancedMesh>
+      {/* Instanced rooftop parabolic communication dishes */}
+      {dishList.length > 0 && (
+        <instancedMesh ref={dishRef} args={[null, null, dishList.length]} frustumCulled={false}>
+          <sphereGeometry args={[0.72, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.4]} />
+          <meshStandardMaterial color="#7e8fa8" roughness={0.44} metalness={0.6} side={THREE.DoubleSide} />
+        </instancedMesh>
+      )}
 
-      {/* Instanced glowing holographic billboards */}
-      <instancedMesh ref={billboardFrameRef} args={[null, null, billboardList.length]} frustumCulled={false}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#161f2c" metalness={0.72} roughness={0.46} />
-      </instancedMesh>
-      <instancedMesh ref={billboardFaceRef} args={[null, null, billboardList.length]} frustumCulled={false}>
-        <planeGeometry args={[1, 1]} />
-        <shaderMaterial
-          vertexShader={billboardVert}
-          fragmentShader={billboardFrag}
-          uniforms={billboardUniforms}
-          toneMapped={false}
-        />
-      </instancedMesh>
+      {/* Instanced elevated water towers */}
+      {waterTowerList.length > 0 && (
+        <>
+          <instancedMesh ref={waterTowerRef} args={[null, null, waterTowerList.length]} frustumCulled={false}>
+            <cylinderGeometry args={[1, 1, 1, 12]} />
+            <meshStandardMaterial color="#2a3648" roughness={0.78} metalness={0.38} />
+          </instancedMesh>
+          <instancedMesh ref={waterCapRef} args={[null, null, waterTowerList.length]} frustumCulled={false}>
+            <coneGeometry args={[1, 1, 12]} />
+            <meshStandardMaterial color="#18202d" roughness={0.84} metalness={0.32} />
+          </instancedMesh>
+        </>
+      )}
+
+      {/* Instanced rooftop helipad pads with H markings & subtle amber perimeter ring */}
+      {helipadList.length > 0 && (
+        <>
+          <instancedMesh ref={helipadRef} args={[null, null, helipadList.length]} frustumCulled={false}>
+            <cylinderGeometry args={[1, 1, 1, 18]} />
+            <meshStandardMaterial map={helipadTex} roughness={0.78} metalness={0.18} />
+          </instancedMesh>
+          <instancedMesh ref={helipadRimRef} args={[null, null, helipadList.length]} frustumCulled={false}>
+            <torusGeometry args={[1, 0.032, 6, 22]} />
+            <meshBasicMaterial color={[1.15, 0.78, 0.34]} toneMapped={false} />
+          </instancedMesh>
+        </>
+      )}
+
+      {/* Instanced glowing distant billboards */}
+      {billboardList.length > 0 && (
+        <>
+          <instancedMesh ref={billboardFrameRef} args={[null, null, billboardList.length]} frustumCulled={false}>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="#161f2c" metalness={0.72} roughness={0.46} />
+          </instancedMesh>
+          <instancedMesh ref={billboardFaceRef} args={[null, null, billboardList.length]} frustumCulled={false}>
+            <planeGeometry args={[1, 1]} />
+            <shaderMaterial
+              vertexShader={billboardVert}
+              fragmentShader={billboardFrag}
+              uniforms={billboardUniforms}
+              toneMapped={false}
+            />
+          </instancedMesh>
+        </>
+      )}
 
       {/* Merged sagging catenary utility cables strung across the skyline */}
       <mesh geometry={cableGeo}>
@@ -524,7 +745,42 @@ export default function SkylineAndTrain({ weather, fogColor, fogDensity = 0.015,
         </group>
       </group>
 
-      {/* Flying traffic light streaks */}
+      {/* Subtle depth-based atmospheric haze layers separating foreground, midground, and distant skyline */}
+      <mesh position={[0, 3.8, -16.5]}>
+        <planeGeometry args={[96, 18]} />
+        <meshBasicMaterial
+          map={hazeTex}
+          color={weather === 'storm' ? '#0d192a' : weather === 'drizzle' ? '#132238' : '#1b263b'}
+          transparent
+          opacity={weather === 'storm' ? 0.22 : 0.13}
+          depthWrite={false}
+          fog={false}
+        />
+      </mesh>
+      <mesh position={[0, 5.2, -31.5]}>
+        <planeGeometry args={[128, 26]} />
+        <meshBasicMaterial
+          map={hazeTex}
+          color={weather === 'storm' ? '#0c1624' : weather === 'drizzle' ? '#18243a' : '#2a2b40'}
+          transparent
+          opacity={weather === 'storm' ? 0.28 : 0.18}
+          depthWrite={false}
+          fog={false}
+        />
+      </mesh>
+      <mesh position={[0, 7.0, -49]}>
+        <planeGeometry args={[164, 34]} />
+        <meshBasicMaterial
+          map={hazeTex}
+          color={weather === 'storm' ? '#09111c' : '#352b3e'}
+          transparent
+          opacity={weather === 'storm' ? 0.34 : 0.23}
+          depthWrite={false}
+          fog={false}
+        />
+      </mesh>
+
+      {/* Slow-moving distant city traffic light trails */}
       <instancedMesh ref={trafficRef} args={[null, null, TRAFFIC_COUNT]} frustumCulled={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial toneMapped={false} />

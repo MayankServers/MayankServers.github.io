@@ -2,7 +2,12 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
-export default function CameraRig({ pointerRef, scrollVelRef, active }) {
+// Close-up framing in front of the vending machine at [7.4, 0, -6.2] (rotY -0.45),
+// offset slightly back and left so the full machine, floor cables, and puddle reflections frame cleanly.
+const VENDING_CAM_POS = new THREE.Vector3(4.95, 1.66, -1.75)
+const VENDING_CAM_LOOK = new THREE.Vector3(7.45, 1.12, -6.2)
+
+export default function CameraRig({ pointerRef, scrollVelRef, active, inspectVending = false }) {
   const { camera } = useThree()
   const smoothProgress = useRef(0)
   const lastScrollY = useRef(0)
@@ -42,28 +47,41 @@ export default function CameraRig({ pointerRef, scrollVelRef, active }) {
       scrollVelRef.current = THREE.MathUtils.damp(scrollVelRef.current, rawVel * 0.015, 6, dt)
     }
 
-    const targetProg = Math.max(0, Math.min(1, rawY / maxScroll))
-    smoothProgress.current = THREE.MathUtils.damp(smoothProgress.current, targetProg, 4.2, dt)
-
-    const p = smoothProgress.current
-    const targetPos = posCurve.getPointAt(p)
-    const targetLook = lookCurve.getPointAt(p)
-
     const px = active ? (pointerRef?.current?.x || 0) : 0
     const py = active ? (pointerRef?.current?.y || 0) : 0
 
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x + px * 0.65, 3.6, dt)
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y - py * 0.35, 3.6, dt)
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 3.6, dt)
+    let targetPos
+    let targetLook
+    let dampRate = 3.6
 
-    currentLook.current.lerp(targetLook, Math.min(1, dt * 4.5))
-    camera.lookAt(currentLook.current.x + px * 0.4, currentLook.current.y - py * 0.25, currentLook.current.z)
+    if (inspectVending) {
+      targetPos = VENDING_CAM_POS
+      targetLook = VENDING_CAM_LOOK
+      dampRate = 4.2
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x + px * 0.22, dampRate, dt)
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y - py * 0.12, dampRate, dt)
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, dampRate, dt)
+      currentLook.current.lerp(targetLook, Math.min(1, dt * 5.2))
+      camera.lookAt(currentLook.current.x + px * 0.1, currentLook.current.y - py * 0.08, currentLook.current.z)
+    } else {
+      const targetProg = Math.max(0, Math.min(1, rawY / maxScroll))
+      smoothProgress.current = THREE.MathUtils.damp(smoothProgress.current, targetProg, 4.2, dt)
+      const p = smoothProgress.current
+      targetPos = posCurve.getPointAt(p)
+      targetLook = lookCurve.getPointAt(p)
 
-    // Subtle scroll-velocity FOV kick (returns razor-sharp at rest)
-    const kick = active ? Math.min(Math.abs(scrollVelRef?.current || 0) * 0.28, 3.8) : 0
-    const targetFov = 46 + kick
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x + px * 0.65, dampRate, dt)
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y - py * 0.35, dampRate, dt)
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, dampRate, dt)
+      currentLook.current.lerp(targetLook, Math.min(1, dt * 4.5))
+      camera.lookAt(currentLook.current.x + px * 0.4, currentLook.current.y - py * 0.25, currentLook.current.z)
+    }
+
+    // Subtle scroll-velocity FOV kick (tighter focal length when inspecting the vending machine)
+    const kick = active && !inspectVending ? Math.min(Math.abs(scrollVelRef?.current || 0) * 0.28, 3.8) : 0
+    const targetFov = inspectVending ? 40 : 46 + kick
     if (Math.abs(camera.fov - targetFov) > 0.02) {
-      camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5, dt)
+      camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 4.8, dt)
       camera.updateProjectionMatrix()
     }
   })

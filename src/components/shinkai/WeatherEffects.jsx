@@ -66,16 +66,30 @@ export default function WeatherEffects({ quality = 'high', weather, scrollVelRef
     [quality]
   )
 
-  const steamPuffs = useMemo(
-    () =>
-      Array.from({ length: 8 }, (_, i) => ({
-        baseX: i < 5 ? -4.5 : 4.6,
-        baseZ: i < 5 ? -8.8 : -3.1,
-        offset: (i % 5) * 0.2,
-        drift: (Math.random() - 0.5) * 0.6,
-      })),
-    []
-  )
+  const steamPuffs = useMemo(() => {
+    const emitters = [
+      { x: -4.5, y: 1.12, z: -8.8, count: 4, scale: 1.15 }, // exhaust stack
+      { x: -5.2, y: 1.05, z: -2.5, count: 3, scale: 0.72 }, // front-left HVAC
+      { x: -3.6, y: 1.05, z: -2.8, count: 3, scale: 0.68 }, // mid-left HVAC
+      { x: 4.6, y: 1.05, z: -3.1, count: 4, scale: 0.78 },  // foreground-right HVAC near vending
+      { x: 5.6, y: 1.05, z: -8.8, count: 3, scale: 0.74 },  // rear-right HVAC
+    ]
+    const list = []
+    emitters.forEach((em, ei) => {
+      for (let i = 0; i < em.count; i += 1) {
+        list.push({
+          baseX: em.x + (Math.random() - 0.5) * 0.25,
+          baseY: em.y,
+          baseZ: em.z + (Math.random() - 0.5) * 0.18,
+          offset: i / em.count + ei * 0.17,
+          drift: (Math.random() - 0.5) * 0.45,
+          speed: 0.14 + Math.random() * 0.08,
+          size: em.scale,
+        })
+      }
+    })
+    return list
+  }, [])
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -112,15 +126,16 @@ export default function WeatherEffects({ quality = 'high', weather, scrollVelRef
     if (steamGroupRef.current) {
       steamGroupRef.current.children.forEach((sprite, idx) => {
         const p = steamPuffs[idx]
-        const cycle = (t * 0.14 + p.offset) % 1
+        const cycle = (t * p.speed + p.offset) % 1
+        const windDrift = weather === 'storm' ? 1.65 : weather === 'drizzle' ? 0.85 : 0.48
         sprite.position.set(
-          p.baseX + Math.sin(t * 0.7 + idx) * 0.35 + cycle * (weather === 'storm' ? 1.6 : 0.55) + p.drift,
-          1.15 + cycle * 3.1,
-          p.baseZ
+          p.baseX + Math.sin(t * 0.68 + idx * 1.1) * 0.28 + cycle * windDrift + p.drift,
+          p.baseY + cycle * (2.2 + p.size * 0.9),
+          p.baseZ + Math.cos(t * 0.55 + idx) * 0.16
         )
-        const s = 1.2 + cycle * 2.8
+        const s = (0.75 + cycle * 2.2) * p.size
         sprite.scale.set(s, s, 1)
-        sprite.material.opacity = Math.sin(cycle * Math.PI) * (weather === 'storm' ? 0.18 : 0.3)
+        sprite.material.opacity = Math.sin(cycle * Math.PI) * (weather === 'storm' ? 0.19 : 0.28)
       })
     }
 

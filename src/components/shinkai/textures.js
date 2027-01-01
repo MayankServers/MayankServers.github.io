@@ -69,10 +69,13 @@ function heightCanvasToNormalCanvas(heightCanvas, strength = 2.0) {
 }
 
 /**
- * Rain-slicked dark asphalt/concrete rooftop deck:
+ * Detailed procedural PBR tar-and-gravel rooftop membrane:
+ * - Layered bitumen base with rolled felt overlap seams and hot-tar patch repairs
+ * - Multi-tone crushed gravel ballast aggregate (~18k micro pebbles) with crisp Sobel normals
  * - Roughness map calibrated to material.roughness = 1.0:
- *   damp asphalt ≈ rgb(191) -> 0.75 roughness, mirror puddles ≈ rgb(13) -> 0.05 roughness.
- * - Includes Sobel normal map, aggregate grit, tar crack repairs, and slab joints.
+ *   coarse gravel ≈ rgb(215–238) -> 0.84–0.93 roughness,
+ *   damp tar seams ≈ rgb(118–148) -> 0.46–0.58 roughness,
+ *   rain puddles ≈ rgb(10–18) -> 0.04–0.07 roughness for crisp neon & vending reflections.
  */
 export function createRooftopConcreteMaps() {
   const size = 512
@@ -90,42 +93,48 @@ export function createRooftopConcreteMaps() {
   const bctx = bumpC.getContext('2d')
   const rctx = roughC.getContext('2d')
 
-  // Deep damp asphalt-slate base
-  cctx.fillStyle = '#1b222e'
+  // Deep tar-bitumen base
+  cctx.fillStyle = '#151b26'
   cctx.fillRect(0, 0, size, size)
-  bctx.fillStyle = 'rgb(128,128,128)'
+  bctx.fillStyle = 'rgb(118,118,118)'
   bctx.fillRect(0, 0, size, size)
-  // 191 / 255 ≈ 0.75 damp asphalt roughness
-  rctx.fillStyle = 'rgb(191,191,191)'
+  // Base damp tar-gravel roughness ≈ 0.82
+  rctx.fillStyle = 'rgb(210,210,210)'
   rctx.fillRect(0, 0, size, size)
 
-  // Fine crushed-aggregate grit
-  for (let i = 0; i < 9500; i += 1) {
-    const x = rand() * size
-    const y = rand() * size
-    const w = 1 + rand() * 2.6
-    const h = 1 + rand() * 2.6
-    const delta = Math.floor((rand() - 0.5) * 26)
-    cctx.fillStyle = `rgb(${27 + delta},${34 + delta},${46 + Math.floor(delta * 1.15)})`
-    cctx.fillRect(x, y, w, h)
+  // Rolled bitumen membrane sheets (subtle horizontal lap seams)
+  const sheetH = 128
+  for (let y = 0; y < size; y += sheetH) {
+    const shade = (rand() - 0.5) * 10
+    cctx.fillStyle = `rgba(${26 + shade},${33 + shade},${45 + shade},0.48)`
+    cctx.fillRect(0, y, size, sheetH - 4)
 
-    const bv = Math.max(0, Math.min(255, 128 + delta * 3))
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`
-    bctx.fillRect(x, y, w, h)
+    // Raised tarred lap-seam bead
+    const sg = cctx.createLinearGradient(0, y + sheetH - 6, 0, y + sheetH + 2)
+    sg.addColorStop(0, 'rgba(6,8,14,0.85)')
+    sg.addColorStop(0.5, 'rgba(18,22,32,0.92)')
+    sg.addColorStop(1, 'rgba(65,78,98,0.2)')
+    cctx.fillStyle = sg
+    cctx.fillRect(0, y + sheetH - 6, size, 8)
 
-    const rv = Math.max(145, Math.min(232, 191 + Math.floor((rand() - 0.5) * 44)))
-    rctx.fillStyle = `rgb(${rv},${rv},${rv})`
-    rctx.fillRect(x, y, w, h)
+    bctx.fillStyle = 'rgb(162,162,162)'
+    bctx.fillRect(0, y + sheetH - 5, size, 5)
+    bctx.fillStyle = 'rgb(64,64,64)'
+    bctx.fillRect(0, y + sheetH, size, 2)
+
+    // Tarred overlap is glossier than surrounding gravel
+    rctx.fillStyle = 'rgb(96,96,96)'
+    rctx.fillRect(0, y + sheetH - 5, size, 6)
   }
 
-  // Broad damp oil/grime weathering clouds
-  for (let i = 0; i < 28; i += 1) {
+  // Broad damp oil/moisture & soot weathering patches
+  for (let i = 0; i < 34; i += 1) {
     const x = rand() * size
     const y = rand() * size
-    const rad = 28 + rand() * 72
-    const dark = rand() > 0.42
+    const rad = 24 + rand() * 78
+    const dark = rand() > 0.38
     const cg = cctx.createRadialGradient(x, y, 4, x, y, rad)
-    cg.addColorStop(0, dark ? 'rgba(9,13,20,0.34)' : 'rgba(42,54,74,0.18)')
+    cg.addColorStop(0, dark ? 'rgba(7,10,16,0.42)' : 'rgba(42,50,64,0.22)')
     cg.addColorStop(1, 'rgba(0,0,0,0)')
     cctx.fillStyle = cg
     cctx.beginPath()
@@ -133,40 +142,84 @@ export function createRooftopConcreteMaps() {
     cctx.fill()
 
     const rg = rctx.createRadialGradient(x, y, 4, x, y, rad)
-    rg.addColorStop(0, dark ? 'rgba(130,130,130,0.45)' : 'rgba(218,218,218,0.3)')
-    rg.addColorStop(1, 'rgba(191,191,191,0)')
+    rg.addColorStop(0, dark ? 'rgba(116,116,116,0.52)' : 'rgba(232,232,232,0.34)')
+    rg.addColorStop(1, 'rgba(210,210,210,0)')
     rctx.fillStyle = rg
     rctx.beginPath()
     rctx.arc(x, y, rad, 0, Math.PI * 2)
     rctx.fill()
   }
 
-  // Concrete/asphalt expansion seams
-  const step = 64
+  // Dense crushed tar-and-gravel ballast aggregate (multi-tone pebbles)
+  const pebbleTones = [
+    [32, 39, 51],
+    [46, 53, 66],
+    [58, 63, 74],
+    [22, 27, 36],
+    [54, 48, 44], // occasional warm basalt/ochre chip
+    [68, 76, 88],
+  ]
+  for (let i = 0; i < 16500; i += 1) {
+    const x = rand() * size
+    const y = rand() * size
+    const rad = 0.8 + rand() * 1.9
+    const tone = pebbleTones[Math.floor(rand() * pebbleTones.length)]
+    const jitter = Math.floor((rand() - 0.5) * 18)
+    const r = Math.max(8, Math.min(125, tone[0] + jitter))
+    const g = Math.max(10, Math.min(130, tone[1] + jitter))
+    const b = Math.max(14, Math.min(142, tone[2] + jitter))
+    cctx.fillStyle = `rgb(${r},${g},${b})`
+    cctx.fillRect(x, y, rad * (0.85 + rand() * 0.65), rad * (0.8 + rand() * 0.6))
+
+    const bv = Math.max(24, Math.min(248, 128 + jitter * 2 + Math.floor(rand() * 58)))
+    bctx.fillStyle = `rgb(${bv},${bv},${bv})`
+    bctx.fillRect(x, y, rad, rad)
+
+    const rv = Math.max(170, Math.min(246, 214 + Math.floor((rand() - 0.45) * 44)))
+    rctx.fillStyle = `rgb(${rv},${rv},${rv})`
+    rctx.fillRect(x, y, rad, rad)
+  }
+
+  // Hot-mopped asphalt/tar repair patches (smoother, darker, slightly reflective)
+  for (let i = 0; i < 9; i += 1) {
+    const px = rand() * (size - 80) + 10
+    const py = rand() * (size - 60) + 10
+    const pw = 28 + rand() * 64
+    const ph = 18 + rand() * 44
+    cctx.fillStyle = 'rgba(10,13,20,0.68)'
+    cctx.fillRect(px, py, pw, ph)
+    cctx.strokeStyle = 'rgba(4,6,10,0.85)'
+    cctx.lineWidth = 2
+    cctx.strokeRect(px, py, pw, ph)
+
+    bctx.fillStyle = 'rgb(112,112,112)'
+    bctx.fillRect(px, py, pw, ph)
+    rctx.fillStyle = 'rgb(108,108,108)'
+    rctx.fillRect(px, py, pw, ph)
+  }
+
+  // Subtle concrete/expansion grid joints underlying the roof deck
+  const step = 128
   for (let p = 0; p <= size; p += step) {
-    cctx.strokeStyle = 'rgba(7,10,16,0.78)'
-    cctx.lineWidth = 2.4
+    cctx.strokeStyle = 'rgba(6,9,14,0.82)'
+    cctx.lineWidth = 2.6
     cctx.beginPath(); cctx.moveTo(p, 0); cctx.lineTo(p, size); cctx.stroke()
-    cctx.beginPath(); cctx.moveTo(0, p); cctx.lineTo(size, p); cctx.stroke()
 
-    cctx.strokeStyle = 'rgba(84,102,130,0.18)'
+    cctx.strokeStyle = 'rgba(84,102,130,0.16)'
     cctx.lineWidth = 1
-    cctx.beginPath(); cctx.moveTo(p + 2, 0); cctx.lineTo(p + 2, size); cctx.stroke()
-    cctx.beginPath(); cctx.moveTo(0, p + 2); cctx.lineTo(size, p + 2); cctx.stroke()
+    cctx.beginPath(); cctx.moveTo(p + 2.5, 0); cctx.lineTo(p + 2.5, size); cctx.stroke()
 
-    bctx.strokeStyle = 'rgb(34,34,34)'
+    bctx.strokeStyle = 'rgb(30,30,30)'
     bctx.lineWidth = 3
     bctx.beginPath(); bctx.moveTo(p, 0); bctx.lineTo(p, size); bctx.stroke()
-    bctx.beginPath(); bctx.moveTo(0, p); bctx.lineTo(size, p); bctx.stroke()
 
-    rctx.strokeStyle = 'rgb(228,228,228)'
-    rctx.lineWidth = 2.5
+    rctx.strokeStyle = 'rgb(142,142,142)'
+    rctx.lineWidth = 3
     rctx.beginPath(); rctx.moveTo(p, 0); rctx.lineTo(p, size); rctx.stroke()
-    rctx.beginPath(); rctx.moveTo(0, p); rctx.lineTo(size, p); rctx.stroke()
   }
 
   // Glossy black tar crack sealant lines
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 16; i += 1) {
     let cx = rand() * size
     let cy = rand() * size
     cctx.beginPath()
@@ -174,42 +227,43 @@ export function createRooftopConcreteMaps() {
     rctx.beginPath()
     cctx.moveTo(cx, cy); bctx.moveTo(cx, cy); rctx.moveTo(cx, cy)
     for (let s = 0; s < 6; s += 1) {
-      cx += (rand() - 0.5) * 32
-      cy += (rand() - 0.5) * 32
+      cx += (rand() - 0.5) * 38
+      cy += (rand() - 0.5) * 34
       cctx.lineTo(cx, cy); bctx.lineTo(cx, cy); rctx.lineTo(cx, cy)
     }
-    cctx.strokeStyle = 'rgba(6,8,12,0.72)'; cctx.lineWidth = 1.6; cctx.stroke()
-    bctx.strokeStyle = 'rgb(88,88,88)'; bctx.lineWidth = 1.8; bctx.stroke()
-    rctx.strokeStyle = 'rgb(62,62,62)'; rctx.lineWidth = 2.0; rctx.stroke()
+    cctx.strokeStyle = 'rgba(5,7,11,0.82)'; cctx.lineWidth = 2.0; cctx.stroke()
+    bctx.strokeStyle = 'rgb(82,82,82)'; bctx.lineWidth = 2.2; bctx.stroke()
+    rctx.strokeStyle = 'rgb(52,52,52)'; rctx.lineWidth = 2.6; rctx.stroke()
   }
 
-  // Organic mirror puddles: flattened bump, darkened wet base, roughness = 0.05 (rgb(13))
+  // Organic rain puddles positioned to catch vending machine, streetlamp, and city neon reflections
   const puddles = [
     { x: 256, y: 248, rx: 162, ry: 78 },
     { x: 132, y: 318, rx: 108, ry: 58 },
-    { x: 382, y: 292, rx: 112, ry: 54 },
-    { x: 270, y: 386, rx: 136, ry: 52 },
+    { x: 382, y: 292, rx: 122, ry: 58 }, // right side catches vending machine coral/cyan glow
+    { x: 344, y: 340, rx: 94, ry: 42 },
+    { x: 270, y: 392, rx: 136, ry: 52 },
     { x: 312, y: 152, rx: 104, ry: 46 },
     { x: 148, y: 170, rx: 88, ry: 40 },
-    { x: 420, y: 196, rx: 72, ry: 38 },
+    { x: 424, y: 204, rx: 82, ry: 42 },
     { x: 96, y: 230, rx: 76, ry: 36 },
   ]
   puddles.forEach(({ x, y, rx, ry }) => {
     const rg = rctx.createRadialGradient(x, y, rx * 0.14, x, y, rx)
-    rg.addColorStop(0, 'rgb(12,12,12)')
-    rg.addColorStop(0.58, 'rgb(16,16,16)')
-    rg.addColorStop(0.82, 'rgb(76,76,76)')
-    rg.addColorStop(1, 'rgba(191,191,191,0)')
+    rg.addColorStop(0, 'rgb(10,10,10)')
+    rg.addColorStop(0.56, 'rgb(14,14,14)')
+    rg.addColorStop(0.80, 'rgb(72,72,72)')
+    rg.addColorStop(1, 'rgba(210,210,210,0)')
 
-    const bg = bctx.createRadialGradient(x, y, rx * 0.18, x, y, rx)
+    const bg = bctx.createRadialGradient(x, y, rx * 0.2, x, y, rx)
     bg.addColorStop(0, 'rgb(128,128,128)')
-    bg.addColorStop(0.75, 'rgb(128,128,128)')
+    bg.addColorStop(0.76, 'rgb(128,128,128)')
     bg.addColorStop(1, 'rgba(128,128,128,0)')
 
     const cg = cctx.createRadialGradient(x, y, rx * 0.14, x, y, rx)
-    cg.addColorStop(0, 'rgba(8,13,22,0.62)')
-    cg.addColorStop(0.72, 'rgba(12,18,30,0.36)')
-    cg.addColorStop(1, 'rgba(12,18,30,0)')
+    cg.addColorStop(0, 'rgba(7,12,21,0.68)')
+    cg.addColorStop(0.72, 'rgba(11,17,28,0.40)')
+    cg.addColorStop(1, 'rgba(11,17,28,0)')
 
     ;[
       [rctx, rg],
@@ -227,14 +281,16 @@ export function createRooftopConcreteMaps() {
     })
   })
 
-  const normalC = heightCanvasToNormalCanvas(bumpC, 1.8)
+  const normalC = heightCanvasToNormalCanvas(bumpC, 2.35)
   return {
-    map: finalizeTexture(colorC, { color: true }),
-    bumpMap: finalizeTexture(bumpC),
-    normalMap: finalizeTexture(normalC),
-    roughnessMap: finalizeTexture(roughC),
+    map: finalizeTexture(colorC, { repeat: [2, 1.2], color: true }),
+    bumpMap: finalizeTexture(bumpC, { repeat: [2, 1.2] }),
+    normalMap: finalizeTexture(normalC, { repeat: [2, 1.2] }),
+    roughnessMap: finalizeTexture(roughC, { repeat: [2, 1.2] }),
   }
 }
+
+export const createTarGravelMaps = createRooftopConcreteMaps
 
 /**
  * Weathered brutalist precast concrete panels with form-tie holes, vertical rain streaks,
@@ -770,6 +826,55 @@ export function createHoloSignTexture(title, subtitle, accent = '#ff7a59', secon
   ctx.fillText('DEL // 28.61N 77.20E', 42, 214)
 
   const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Crisp concrete rooftop helipad pad texture with subtle weathering and H markings.
+ */
+export function createHelipadTexture() {
+  const size = 256
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')
+
+  // Dark weathered concrete disc base
+  ctx.fillStyle = '#252d3b'
+  ctx.fillRect(0, 0, size, size)
+
+  const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 124)
+  grad.addColorStop(0, 'rgba(62,74,94,0.45)')
+  grad.addColorStop(1, 'rgba(18,24,34,0.72)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, size, size)
+
+  // Dashed outer safety ring
+  ctx.strokeStyle = 'rgba(255, 209, 128, 0.72)'
+  ctx.lineWidth = 7
+  ctx.setLineDash([18, 12])
+  ctx.beginPath()
+  ctx.arc(128, 128, 102, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Crisp inner aiming circle
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)'
+  ctx.lineWidth = 8
+  ctx.beginPath()
+  ctx.arc(128, 128, 78, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // Bold painted H
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.92)'
+  ctx.fillRect(88, 76, 18, 104)
+  ctx.fillRect(150, 76, 18, 104)
+  ctx.fillRect(88, 118, 80, 20)
+
+  const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   tex.needsUpdate = true

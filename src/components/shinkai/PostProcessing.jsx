@@ -36,7 +36,7 @@ const CinemaVignetteShader = {
 
 /**
  * Linear HDR EffectComposer pipeline:
- * RenderPass -> Selective UnrealBloomPass (threshold 0.88, strength 0.6) -> Vignette -> OutputPass (ACES + sRGB).
+ * RenderPass -> Selective UnrealBloomPass (threshold 0.88, strength 0.32, radius 0.26) -> Vignette -> OutputPass (ACES + sRGB).
  */
 export default function PostProcessing({ quality }) {
   const { gl, scene, camera, size } = useThree()
@@ -62,10 +62,10 @@ export default function PostProcessing({ quality }) {
       quality === 'high'
         ? new THREE.Vector2(size.width, size.height)
         : new THREE.Vector2(Math.max(1, Math.floor(size.width / 2)), Math.max(1, Math.floor(size.height / 2)))
-    // High luminance threshold (0.88) keeps dark concrete untouched while glowing neons & lights bloom cleanly
-    const bloomPass = new UnrealBloomPass(bloomRes, 0.6, 0.42, 0.88)
+    // Selective threshold (0.88) + soft radius (0.26) & strength (0.32) eliminate muddy haze around mid-bright windows
+    const bloomPass = new UnrealBloomPass(bloomRes, 0.32, 0.26, 0.88)
     const vignettePass = new ShaderPass(CinemaVignetteShader)
-    vignettePass.uniforms.uStrength.value = 0.36
+    vignettePass.uniforms.uStrength.value = 0.34
     const outputPass = new OutputPass()
 
     composer.addPass(renderPass)

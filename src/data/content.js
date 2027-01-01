@@ -6,7 +6,7 @@ export const profile = {
   role: 'Full Stack Developer',
   tagline: 'Beyond the ordinary.',
   intro:
-    'Passionate about creating innovative web solutions with modern technologies. Specialized in Python, JavaScript, and building scalable applications.',
+    'Full-stack engineer crafting interactive 3D web experiences, AI agents, and scalable backend systems.',
   about: [
     "I'm a passionate full-stack developer with expertise in modern web technologies. I love creating innovative solutions and have experience building various web applications and hosting services. My journey in development has led me to work on multiple projects ranging from hosting platforms to domain registry services.",
     "When I'm not coding, you'll find me exploring the latest anime series or diving deep into new programming frameworks. I believe in continuous learning and staying updated with the latest industry trends.",

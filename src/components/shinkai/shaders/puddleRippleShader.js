@@ -38,9 +38,9 @@ export const puddleRippleFragmentShader = /* glsl */ `
   }
 
   void main() {
-    // Low roughness in roughnessMap = mirror puddle (0.05), high = damp asphalt (0.75)
-    float roughVal = texture2D(uRoughMap, vUv).r;
-    float puddle = smoothstep(0.55, 0.10, roughVal);
+    // Low roughness in roughnessMap = mirror puddle (0.04–0.07), high = tar-and-gravel (0.84–0.93)
+    float roughVal = texture2D(uRoughMap, vUv * vec2(2.0, 1.2)).r;
+    float puddle = smoothstep(0.50, 0.08, roughVal);
 
     float r1 = rippleRing(vUv * vec2(1.8, 1.0), 11.5, 0.72, 1.0);
     float r2 = rippleRing(vUv * vec2(1.8, 1.0), 19.0, 1.05, 17.3);

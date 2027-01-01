@@ -90,13 +90,13 @@ function LightningController({ weather, lightningRef }) {
   return null
 }
 
-function ShinkaiWorld({ quality, pointerRef, weather, active }) {
+function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, onInspectVending }) {
   const lightningRef = useRef(0)
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
 
-  const fogColor = weather === 'storm' ? '#050b12' : weather === 'drizzle' ? '#07111a' : '#071018'
-  const fogDensity = weather === 'storm' ? 0.019 : weather === 'drizzle' ? 0.0165 : 0.015
+  const fogColor = weather === 'storm' ? '#050b12' : weather === 'drizzle' ? '#07111a' : '#08111c'
+  const fogDensity = weather === 'storm' ? 0.022 : weather === 'drizzle' ? 0.0195 : 0.0172
   const shadowSize = quality === 'high' ? 2048 : 1024
 
   return (
@@ -115,7 +115,7 @@ function ShinkaiWorld({ quality, pointerRef, weather, active }) {
       <directionalLight
         ref={moonLightRef}
         position={[22, 13, -18]}
-        intensity={weather === 'storm' ? 0.78 : weather === 'drizzle' ? 1.15 : 1.5}
+        intensity={weather === 'storm' ? 0.78 : weather === 'drizzle' ? 1.15 : 1.45}
         color="#a9c8ff"
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
@@ -132,11 +132,16 @@ function ShinkaiWorld({ quality, pointerRef, weather, active }) {
       {/* Subtle warm sunset horizon rim against tower backs */}
       <directionalLight
         position={[-16, 4.5, -24]}
-        intensity={weather === 'storm' ? 0.1 : weather === 'drizzle' ? 0.18 : 0.36}
+        intensity={weather === 'storm' ? 0.1 : weather === 'drizzle' ? 0.18 : 0.34}
         color="#ff9369"
       />
 
-      <RooftopEnvironment quality={quality} weather={weather} lightningRef={lightningRef} />
+      <RooftopEnvironment
+        quality={quality}
+        weather={weather}
+        lightningRef={lightningRef}
+        onInspectVending={onInspectVending}
+      />
       <SkylineAndTrain
         weather={weather}
         fogColor={fogColor}
@@ -145,8 +150,13 @@ function ShinkaiWorld({ quality, pointerRef, weather, active }) {
       />
       <SkyAnimations weather={weather} />
       <WeatherEffects quality={quality} weather={weather} scrollVelRef={scrollVelRef} />
-      <CompanionDrone pointerRef={pointerRef} active={active} />
-      <CameraRig pointerRef={pointerRef} scrollVelRef={scrollVelRef} active={active} />
+      <CompanionDrone pointerRef={pointerRef} active={active} inspectVending={inspectVending} />
+      <CameraRig
+        pointerRef={pointerRef}
+        scrollVelRef={scrollVelRef}
+        active={active}
+        inspectVending={inspectVending}
+      />
       <PostProcessing quality={quality} />
     </>
   )
@@ -182,7 +192,13 @@ export function ShinkaiFallback({ weather = 'dusk' }) {
   )
 }
 
-export default function ShinkaiScene({ pointerRef, weather, quality = 'high' }) {
+export default function ShinkaiScene({
+  pointerRef,
+  weather,
+  quality = 'high',
+  inspectVending = false,
+  onInspectVending,
+}) {
   const reduced = usePrefersReducedMotion()
   const visible = usePageVisible()
   const [contextLost, setContextLost] = useState(false)
@@ -216,7 +232,7 @@ export default function ShinkaiScene({ pointerRef, weather, quality = 'high' }) 
             antialias: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.1,
+            toneMappingExposure: 1.06,
             outputColorSpace: THREE.SRGBColorSpace,
             stencil: false,
           }}
@@ -225,7 +241,7 @@ export default function ShinkaiScene({ pointerRef, weather, quality = 'high' }) 
             gl.shadowMap.enabled = true
             gl.shadowMap.type = THREE.PCFSoftShadowMap
             gl.toneMapping = THREE.ACESFilmicToneMapping
-            gl.toneMappingExposure = 1.1
+            gl.toneMappingExposure = 1.06
             gl.outputColorSpace = THREE.SRGBColorSpace
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
@@ -234,17 +250,24 @@ export default function ShinkaiScene({ pointerRef, weather, quality = 'high' }) 
           }}
         >
           <Suspense fallback={null}>
-            <ShinkaiWorld quality={quality} pointerRef={pointerRef} weather={weather} active={active} />
+            <ShinkaiWorld
+              quality={quality}
+              pointerRef={pointerRef}
+              weather={weather}
+              active={active}
+              inspectVending={inspectVending}
+              onInspectVending={onInspectVending}
+            />
           </Suspense>
         </Canvas>
-        {/* Subtle readability scrim behind hero typography */}
+        {/* Subtle readability scrim behind left-side hero typography */}
         <div
           className="pointer-events-none fixed inset-0"
           style={{
             width: '100vw',
             height: '100dvh',
             background:
-              'radial-gradient(ellipse 52% 72% at 16% 48%, rgba(7,16,24,0.48) 0%, rgba(7,16,24,0.16) 58%, transparent 85%)',
+              'radial-gradient(ellipse 56% 78% at 18% 48%, rgba(6,12,22,0.68) 0%, rgba(7,14,26,0.34) 52%, transparent 82%)',
           }}
         />
       </div>
