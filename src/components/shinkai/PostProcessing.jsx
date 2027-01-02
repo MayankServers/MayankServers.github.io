@@ -28,12 +28,15 @@ const CinemaVignetteShader = {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 col = texel.rgb;
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      // Blade Runner 2049 color separation: deep cobalt-blue shadows, warm sunset orange highlights
-      vec3 shadowTint = vec3(0.92, 0.96, 1.07);
-      vec3 highlightTint = vec3(1.06, 0.99, 0.92);
-      col *= mix(shadowTint, highlightTint, smoothstep(0.08, 0.65, lum));
+      // Deep gritty cyberpunk split-tone: rich indigo shadows, warm sunset orange highlights, crisp contrast
+      vec3 shadowTint = vec3(0.88, 0.89, 1.06);
+      vec3 highlightTint = vec3(1.06, 0.98, 0.92);
+      col *= mix(shadowTint, highlightTint, smoothstep(0.06, 0.65, lum));
+      col = max(vec3(0.0), mix(vec3(lum), col, 1.09));
+      // Gentle filmic toe darkening to prevent milky washed-out shadows
+      col = pow(max(col, vec3(0.0)), vec3(1.04));
       float dist = length(vUv - 0.5) * 1.414;
-      float vig = smoothstep(0.62, 1.46, dist);
+      float vig = smoothstep(0.60, 1.42, dist);
       col *= 1.0 - vig * uStrength;
       gl_FragColor = vec4(col, texel.a);
     }
@@ -42,7 +45,7 @@ const CinemaVignetteShader = {
 
 /**
  * Linear HDR EffectComposer pipeline:
- * RenderPass -> Selective UnrealBloomPass (threshold 0.98, strength 0.24, radius 0.34) -> Grade+Vignette -> OutputPass (ACES + sRGB).
+ * RenderPass -> Controlled UnrealBloomPass (crisp neon glow without clipping) -> Grade+Vignette -> OutputPass (ACES + sRGB).
  */
 export default function PostProcessing({ quality }) {
   const { gl, scene, camera, size } = useThree()
@@ -68,10 +71,9 @@ export default function PostProcessing({ quality }) {
       quality === 'high'
         ? new THREE.Vector2(size.width, size.height)
         : new THREE.Vector2(Math.max(1, Math.floor(size.width / 2)), Math.max(1, Math.floor(size.height / 2)))
-    // Selective bloom threshold keeps signage letters, clouds, and mid-bright windows crisp
-    const bloomPass = new UnrealBloomPass(bloomRes, 0.24, 0.34, 0.98)
+    const bloomPass = new UnrealBloomPass(bloomRes, quality === 'high' ? 0.28 : 0.22, 0.36, 0.95)
     const vignettePass = new ShaderPass(CinemaVignetteShader)
-    vignettePass.uniforms.uStrength.value = 0.26
+    vignettePass.uniforms.uStrength.value = 0.30
     const outputPass = new OutputPass()
 
     composer.addPass(renderPass)

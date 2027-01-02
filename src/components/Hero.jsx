@@ -17,12 +17,12 @@ export default function Hero({ onOpenTerminal, inspectVending = false }) {
     <section id="home" className="relative flex min-h-screen items-end overflow-hidden pb-20 pt-28 md:items-center md:pb-16">
       <div className="pointer-events-none relative z-10 mx-auto w-full max-w-7xl px-6">
         <div className="relative max-w-2xl">
-          {/* Soft radial dark vignette anchored behind the hero text block for consistent legibility */}
+          {/* Soft radial dark vignette anchored behind the hero text block for crisp legibility */}
           <div
-            className="pointer-events-none absolute -inset-x-12 -inset-y-10 -z-10 rounded-full"
+            className="pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 rounded-full"
             style={{
               background:
-                'radial-gradient(ellipse 68% 64% at 42% 50%, rgba(6,11,20,0.68) 0%, rgba(7,13,24,0.34) 55%, transparent 100%)',
+                'radial-gradient(ellipse 62% 58% at 40% 50%, rgba(10,7,24,0.46) 0%, rgba(12,8,28,0.20) 56%, transparent 100%)',
             }}
             aria-hidden="true"
           />

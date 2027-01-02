@@ -68,23 +68,26 @@ function createVendingMarqueeTexture() {
   const ctx = c.getContext('2d')
 
   const g = ctx.createLinearGradient(0, 0, 512, 0)
-  g.addColorStop(0, '#ff784f')
-  g.addColorStop(0.55, '#ffd085')
-  g.addColorStop(1, '#58d4f5')
+  g.addColorStop(0, '#ff20c8')
+  g.addColorStop(0.52, '#ff762e')
+  g.addColorStop(1, '#00e5ff')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 512, 96)
 
-  ctx.fillStyle = 'rgba(10,16,28,0.88)'
-  ctx.fillRect(10, 10, 492, 76)
+  ctx.fillStyle = 'rgba(18,8,28,0.90)'
+  ctx.fillRect(8, 8, 496, 80)
 
-  ctx.fillStyle = '#eef5ff'
-  ctx.font = '800 30px "JetBrains Mono", monospace'
+  ctx.shadowColor = '#ff762e'
+  ctx.shadowBlur = 14
+  ctx.fillStyle = '#fff5ec'
+  ctx.font = '800 40px "Space Grotesk", "Noto Sans JP", sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText('NEO-DELHI // DRINKS 24H', 256, 54)
+  ctx.fillText('DRINKS  ドリンク', 256, 56)
+  ctx.shadowBlur = 0
 
-  ctx.fillStyle = '#67e0ff'
-  ctx.font = '600 14px "JetBrains Mono", monospace'
-  ctx.fillText('HOT CHAI · COLD SODA · SECTOR 01', 256, 76)
+  ctx.fillStyle = '#00e5ff'
+  ctx.font = '700 14px "JetBrains Mono", monospace'
+  ctx.fillText('HOT CHAI · COLD SODA · 24H NEO-DELHI', 256, 79)
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
@@ -289,44 +292,44 @@ export function VendingMachine({
         <meshStandardMaterial color="#1f2836" roughness={0.44} metalness={0.76} />
       </mesh>
 
-      {/* Recessed cool-white/warm back interior liner of display cavity */}
+      {/* Recessed warm-lit interior liner of display cavity (matches golden bay glow in reference) */}
       <mesh position={[-0.1, 1.36, -0.12]}>
         <planeGeometry args={[1.14, 1.18]} />
-        <meshStandardMaterial color="#2a3548" emissive="#5b7aa8" emissiveIntensity={0.28} roughness={0.55} />
+        <meshStandardMaterial color="#594338" emissive="#d49e6a" emissiveIntensity={0.44} roughness={0.52} />
       </mesh>
-      {/* Subtle left/right interior side reflector walls */}
+      {/* Subtle left/right interior side reflector walls catching cyan/pink glow */}
       <mesh position={[-0.67, 1.36, 0.16]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[0.56, 1.18]} />
-        <meshStandardMaterial color="#3c495e" emissive="#4d688f" emissiveIntensity={0.22} roughness={0.48} />
+        <meshStandardMaterial color="#2f4d6d" emissive="#008eb8" emissiveIntensity={0.28} roughness={0.48} />
       </mesh>
       <mesh position={[0.47, 1.36, 0.16]} rotation={[0, -Math.PI / 2, 0]}>
         <planeGeometry args={[0.56, 1.18]} />
-        <meshStandardMaterial color="#3c495e" emissive="#4d688f" emissiveIntensity={0.22} roughness={0.48} />
+        <meshStandardMaterial color="#522c54" emissive="#c4189a" emissiveIntensity={0.28} roughness={0.48} />
       </mesh>
 
-      {/* Sloped rain hood canopy with warm downward drip-edge LED */}
+      {/* Sloped rain hood canopy with crisp pink-to-cyan drip-edge LED */}
       <mesh position={[0, 2.44, 0.18]} rotation={[0.08, 0, 0]} castShadow>
         <boxGeometry args={[1.82, 0.08, 1.32]} />
-        <meshStandardMaterial color="#202a3b" roughness={0.42} metalness={0.82} />
+        <meshStandardMaterial color="#18192a" roughness={0.38} metalness={0.82} />
       </mesh>
       <mesh position={[-0.08, 2.38, 0.56]}>
-        <boxGeometry args={[1.38, 0.022, 0.032]} />
-        <meshBasicMaterial color={[1.3, 1.08, 0.82]} toneMapped={false} />
+        <boxGeometry args={[1.44, 0.024, 0.032]} />
+        <meshBasicMaterial color={[1.45, 0.30, 1.18]} toneMapped={false} />
       </mesh>
 
       {/* Side louver vents & conduit junction box feeding floor cables */}
       {[0.55, 0.68, 0.81, 0.94, 1.07].map((ly) => (
         <mesh key={ly} position={[-0.815, ly, -0.04]} rotation={[0, 0, 0.25]}>
           <boxGeometry args={[0.032, 0.045, 0.56]} />
-          <meshStandardMaterial color="#151d29" roughness={0.55} metalness={0.78} />
+          <meshStandardMaterial color="#141726" roughness={0.54} metalness={0.78} />
         </mesh>
       ))}
       <mesh position={[-0.87, 0.26, 0.24]} castShadow>
         <boxGeometry args={[0.16, 0.34, 0.24]} />
-        <meshStandardMaterial color="#2a364a" roughness={0.48} metalness={0.78} />
+        <meshStandardMaterial color="#22253d" roughness={0.48} metalness={0.78} />
       </mesh>
 
-      {/* Backlit marquee header display (`NEO-DELHI // DRINKS 24H`) */}
+      {/* Backlit marquee header display (`DRINKS ドリンク`) */}
       <mesh position={[-0.1, 2.18, 0.456]}>
         <planeGeometry args={[1.14, 0.26]} />
         <meshStandardMaterial
@@ -345,30 +348,35 @@ export function VendingMachine({
           {/* Steel perforated shelf deck */}
           <mesh receiveShadow>
             <boxGeometry args={[1.14, 0.025, 0.48]} />
-            <meshStandardMaterial color="#364256" roughness={0.42} metalness={0.82} />
+            <meshStandardMaterial color="#2f374f" roughness={0.42} metalness={0.82} />
           </mesh>
           {/* Front retaining wire rail */}
           <mesh position={[0, 0.042, 0.22]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.008, 0.008, 1.12, 6]} />
-            <meshStandardMaterial color="#a6b5c8" roughness={0.26} metalness={0.9} />
+            <meshStandardMaterial color="#b0bfd4" roughness={0.24} metalness={0.9} />
           </mesh>
-          {/* Internal warm-white shelf LED lighting bar illuminating drinks from above */}
+          {/* Controlled internal shelf LED lighting bar illuminating drinks from above */}
           <mesh position={[0, 0.33, 0.16]}>
             <boxGeometry args={[1.08, 0.016, 0.042]} />
-            <meshBasicMaterial color={idx === 1 ? [1.05, 1.15, 1.25] : [1.28, 1.14, 0.92]} toneMapped={false} />
+            <meshBasicMaterial
+              color={idx === 1 ? [0.68, 1.08, 1.24] : idx === 0 ? [1.22, 1.06, 0.84] : [1.15, 0.62, 1.08]}
+              toneMapped={false}
+            />
           </mesh>
-          {/* Physical row of tiny glowing selection push-buttons along shelf front lip */}
+          {/* Physical row of glowing selection push-buttons along shelf front lip */}
           {Array.from({ length: 7 }, (_, bi) => {
             const bx = -0.44 + bi * 0.145
             return (
               <group key={bi} position={[bx, -0.028, 0.245]}>
                 <mesh>
                   <boxGeometry args={[0.088, 0.028, 0.024]} />
-                  <meshStandardMaterial color="#1b2330" roughness={0.4} metalness={0.6} />
+                  <meshStandardMaterial color="#181f2c" roughness={0.4} metalness={0.6} />
                 </mesh>
                 <mesh position={[0, 0, 0.015]}>
                   <boxGeometry args={[0.056, 0.012, 0.008]} />
-                  <meshBasicMaterial color={bi % 3 === 0 ? '#5cd6ff' : '#ffb86b'} />
+                  <meshBasicMaterial
+                    color={bi % 3 === 0 ? '#00d8f5' : bi % 3 === 1 ? '#f030c0' : '#ff8a3d'}
+                  />
                 </mesh>
               </group>
             )
@@ -376,18 +384,30 @@ export function VendingMachine({
         </group>
       ))}
 
-      {/* Shelf 1: 8 Individual 3D Aluminum Soda Cans (with metallic lid chimes + second row depth!) */}
+      {/* Shelf 1: 8 Crisp Illuminated 3D Aluminum Soda Cans */}
       {SHELF_ITEMS.cans.map((can, i) => (
         <group key={`can-${i}`} position={[-0.1 + can.x, 1.675, 0.22]}>
           {[0, -0.14].map((rz, row) => (
             <group key={row} position={[0, 0, rz]}>
               <mesh castShadow>
                 <cylinderGeometry args={[0.042, 0.042, 0.165, 12]} />
-                <meshStandardMaterial color={can.color} roughness={0.28} metalness={0.68} />
+                <meshStandardMaterial
+                  color={can.color}
+                  emissive={can.color}
+                  emissiveIntensity={0.28}
+                  roughness={0.26}
+                  metalness={0.58}
+                />
               </mesh>
               <mesh position={[0, 0.005, 0]}>
                 <cylinderGeometry args={[0.043, 0.043, 0.045, 12]} />
-                <meshStandardMaterial color={can.band} roughness={0.34} metalness={0.35} />
+                <meshStandardMaterial
+                  color={can.band}
+                  emissive={can.band}
+                  emissiveIntensity={0.22}
+                  roughness={0.32}
+                  metalness={0.3}
+                />
               </mesh>
               <mesh position={[0, 0.086, 0]}>
                 <cylinderGeometry args={[0.036, 0.041, 0.012, 12]} />
@@ -398,39 +418,59 @@ export function VendingMachine({
         </group>
       ))}
 
-      {/* Shelf 2: 7 Individual Lathed 3D PET Bottles with colored caps & labels */}
+      {/* Shelf 2: 7 Crisp Illuminated Lathed 3D PET Bottles */}
       {SHELF_ITEMS.bottles.map((bt, i) => (
         <group key={`bot-${i}`} position={[-0.1 + bt.x, 1.225, 0.21]}>
           {[0, -0.14].map((rz, row) => (
             <group key={row} position={[0, 0, rz]}>
               <mesh geometry={bottleGeo}>
-                <meshStandardMaterial color={bt.color} roughness={0.14} metalness={0.28} transparent opacity={0.86} />
+                <meshStandardMaterial
+                  color={bt.color}
+                  emissive={bt.color}
+                  emissiveIntensity={0.30}
+                  roughness={0.14}
+                  metalness={0.24}
+                  transparent
+                  opacity={0.90}
+                />
               </mesh>
               <mesh position={[0, 0.095, 0]}>
                 <cylinderGeometry args={[0.0445, 0.0445, 0.056, 12]} />
-                <meshStandardMaterial color="#f1f5f9" roughness={0.55} metalness={0.1} />
+                <meshStandardMaterial color="#e8eef5" emissive="#c4d9f0" emissiveIntensity={0.18} roughness={0.52} />
               </mesh>
               <mesh position={[0, 0.246, 0]}>
                 <cylinderGeometry args={[0.021, 0.021, 0.024, 10]} />
-                <meshStandardMaterial color={bt.color} roughness={0.4} metalness={0.2} />
+                <meshStandardMaterial color={bt.color} emissive={bt.color} emissiveIntensity={0.22} roughness={0.38} />
               </mesh>
             </group>
           ))}
         </group>
       ))}
 
-      {/* Shelf 3: Tall energy cans & tetra juice cartons */}
+      {/* Shelf 3: Crisp Illuminated tall energy cans & tetra juice cartons */}
       {SHELF_ITEMS.bottom.map((it, i) => (
         <group key={`btm-${i}`} position={[-0.1 + it.x, 0.855, 0.22]}>
           {it.type === 'tall' ? (
             <group position={[0, 0.11, 0]}>
               <mesh>
                 <cylinderGeometry args={[0.040, 0.040, 0.22, 12]} />
-                <meshStandardMaterial color={it.color} roughness={0.3} metalness={0.72} />
+                <meshStandardMaterial
+                  color={it.color}
+                  emissive={it.band}
+                  emissiveIntensity={0.14}
+                  roughness={0.28}
+                  metalness={0.68}
+                />
               </mesh>
               <mesh position={[0, 0.02, 0]}>
                 <cylinderGeometry args={[0.041, 0.041, 0.055, 12]} />
-                <meshStandardMaterial color={it.band} roughness={0.3} metalness={0.45} />
+                <meshStandardMaterial
+                  color={it.band}
+                  emissive={it.band}
+                  emissiveIntensity={0.34}
+                  roughness={0.28}
+                  metalness={0.4}
+                />
               </mesh>
               <mesh position={[0, 0.112, 0]}>
                 <cylinderGeometry args={[0.035, 0.04, 0.01, 12]} />
@@ -441,18 +481,24 @@ export function VendingMachine({
             <group position={[0, 0.10, 0]}>
               <mesh>
                 <boxGeometry args={[0.095, 0.195, 0.075]} />
-                <meshStandardMaterial color={it.color} roughness={0.58} metalness={0.12} />
+                <meshStandardMaterial
+                  color={it.color}
+                  emissive={it.color}
+                  emissiveIntensity={0.22}
+                  roughness={0.55}
+                  metalness={0.12}
+                />
               </mesh>
               <mesh position={[0, 0.035, 0.038]}>
                 <boxGeometry args={[0.072, 0.042, 0.008]} />
-                <meshStandardMaterial color="#f5f0e6" roughness={0.6} />
+                <meshStandardMaterial color="#f0e8dc" emissive="#f0dfd0" emissiveIntensity={0.14} roughness={0.58} />
               </mesh>
             </group>
           )}
         </group>
       ))}
 
-      {/* Transparent reflective protective front glass panel framing the 3D cans */}
+      {/* Transparent reflective protective front glass panel catching cyan & pink neon reflections */}
       <mesh position={[-0.1, 1.38, 0.445]}>
         <planeGeometry args={[1.16, 1.18]} />
         <meshStandardMaterial
@@ -460,7 +506,7 @@ export function VendingMachine({
           transparent
           opacity={0.13}
           roughness={0.05}
-          metalness={0.72}
+          metalness={0.62}
           depthWrite={false}
         />
       </mesh>
@@ -486,7 +532,6 @@ export function VendingMachine({
 
       {/* ====== RIGHT CONTROL COLUMN: NFC Payment Terminal, Card Slot, Coin Return & Keypad ====== */}
       <group position={[0.65, 1.24, 0.478]}>
-        {/* NFC / Price LCD payment terminal */}
         <mesh position={[0, 0.16, 0.02]}>
           <boxGeometry args={[0.22, 0.28, 0.04]} />
           <meshStandardMaterial color="#111824" roughness={0.35} metalness={0.8} />
@@ -495,7 +540,6 @@ export function VendingMachine({
           <planeGeometry args={[0.18, 0.22]} />
           <meshBasicMaterial map={nfcTex} toneMapped={false} />
         </mesh>
-        {/* Card reader slot with green ready LED */}
         <mesh position={[0, -0.06, 0.02]}>
           <boxGeometry args={[0.20, 0.08, 0.038]} />
           <meshStandardMaterial color="#253042" roughness={0.42} metalness={0.82} />
@@ -508,7 +552,6 @@ export function VendingMachine({
           <sphereGeometry args={[0.01, 8, 8]} />
           <meshBasicMaterial color="#4ade80" />
         </mesh>
-        {/* Coin slot & return lever + pocket */}
         <mesh position={[0, -0.22, 0.02]}>
           <boxGeometry args={[0.18, 0.12, 0.03]} />
           <meshStandardMaterial color="#313e52" roughness={0.4} metalness={0.82} />
@@ -523,23 +566,34 @@ export function VendingMachine({
         </mesh>
       </group>
 
-      {/* Corner extruded bumper rails + flickering side neon tubes */}
+      {/* Corner extruded bumper rails + strong electric cyan (left) & hot magenta (right) neon tubes */}
       {[-0.81, 0.81].map((cx) => (
         <mesh key={cx} position={[cx, 1.24, 0.455]}>
           <boxGeometry args={[0.052, 2.34, 0.075]} />
-          <meshStandardMaterial color="#2b3648" roughness={0.38} metalness={0.84} />
+          <meshStandardMaterial color="#231f3b" roughness={0.36} metalness={0.86} />
         </mesh>
       ))}
       <mesh position={[-0.82, 1.24, 0.495]}>
-        <boxGeometry args={[0.028, 2.24, 0.028]} />
-        <meshBasicMaterial ref={vendStripLeftRef} color={neonCoralBase} toneMapped={false} />
+        <boxGeometry args={[0.038, 2.28, 0.038]} />
+        <meshBasicMaterial ref={vendStripLeftRef} color={neonCyanBase} toneMapped={false} />
       </mesh>
       <mesh position={[0.82, 1.24, 0.495]}>
+        <boxGeometry args={[0.038, 2.28, 0.038]} />
+        <meshBasicMaterial ref={vendStripRightRef} color={neonCoralBase} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 2.36, 0.50]}>
+        <boxGeometry args={[1.66, 0.028, 0.028]} />
+        <meshBasicMaterial color={neonCoralBase} toneMapped={false} />
+      </mesh>
+      <mesh position={[0.82, 1.24, -0.18]}>
         <boxGeometry args={[0.028, 2.24, 0.028]} />
-        <meshBasicMaterial ref={vendStripRightRef} color={neonCyanBase} toneMapped={false} />
+        <meshBasicMaterial color={neonCoralBase} toneMapped={false} />
       </mesh>
 
-      <pointLight ref={vendLightRef} position={[-0.05, 1.38, 1.65]} color="#ff9e78" intensity={5.6} distance={9.5} decay={2} />
+      {/* Grounded product illumination + pink/magenta & cyan light spill onto the wet rooftop */}
+      <pointLight ref={vendLightRef} position={[-0.08, 1.38, 1.5]} color="#ffddb8" intensity={4.6} distance={8.5} decay={2} />
+      <pointLight position={[1.25, 1.15, 1.0]} color="#ff20c8" intensity={9.5} distance={9.5} decay={2} />
+      <pointLight position={[-1.25, 1.10, 1.05]} color="#00e5ff" intensity={7.2} distance={8.5} decay={2} />
     </group>
   )
 }
@@ -548,12 +602,12 @@ export function VendingMachine({
 // 2. INDUSTRIAL WATER TANK (flanged steel drum, X-bracing, caged ladder, catwalk railing, gate valve piping)
 // ---------------------------------------------------------------------------
 
-export function IndustrialWaterTank({ position = [10.4, 0, -8.4], metalMaps }) {
-  const tankSignTex = useMemo(() => createWarningSignTexture('TANK 01', 'PRESSURIZED', '#f2b138', '#151922'), [])
+export function IndustrialWaterTank({ position = [10.4, 0, -8.4], scale = 1, metalMaps }) {
+  const tankSignTex = useMemo(() => createWarningSignTexture('01 ROOF', 'NEO-DELHI // SECTOR 01', '#ff762e', '#1a1426'), [])
   useEffect(() => () => tankSignTex.dispose(), [tankSignTex])
 
   return (
-    <group position={position}>
+    <group position={position} scale={scale}>
       {/* Chamfered concrete footing pads & anchor bolts */}
       {[[-0.82, -0.82], [0.82, -0.82], [-0.82, 0.82], [0.82, 0.82]].map(([lx, lz], i) => (
         <group key={i}>
@@ -731,42 +785,43 @@ export function AcUnit({ position, rotation = [0, 0, 0], metalMaps }) {
       {/* Low concrete equipment curbing plinth */}
       <mesh position={[0, 0.04, 0]} receiveShadow>
         <boxGeometry args={[1.38, 0.08, 0.88]} />
-        <meshStandardMaterial color="#262d3a" roughness={0.92} metalness={0.08} />
+        <meshStandardMaterial color="#414a5f" roughness={0.9} metalness={0.08} />
       </mesh>
       {/* Rubber vibration-isolation mounts */}
       {[[-0.5, -0.26], [0.5, -0.26], [-0.5, 0.26], [0.5, 0.26]].map(([fx, fz], i) => (
         <mesh key={i} position={[fx, 0.105, fz]} castShadow receiveShadow>
           <boxGeometry args={[0.14, 0.06, 0.12]} />
-          <meshStandardMaterial color="#10151d" roughness={0.94} />
+          <meshStandardMaterial color="#181f2c" roughness={0.92} />
         </mesh>
       ))}
-      {/* Main steel condenser housing */}
+      {/* Main weathered painted-steel condenser housing */}
       <mesh position={[0, 0.59, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.24, 0.92, 0.72]} />
         <meshStandardMaterial
           map={metalMaps.map}
           normalMap={metalMaps.normalMap}
-          normalScale={[0.68, 0.68]}
+          normalScale={[0.78, 0.78]}
           roughnessMap={metalMaps.roughnessMap}
-          roughness={1.0}
-          metalness={0.58}
+          roughness={0.82}
+          color="#9aa3b2"
+          metalness={0.32}
         />
       </mesh>
       {/* Beveled overhang top service lid */}
       <mesh position={[0, 1.07, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.3, 0.06, 0.78]} />
-        <meshStandardMaterial color="#1d2736" roughness={0.56} metalness={0.68} />
+        <meshStandardMaterial color="#687282" roughness={0.48} metalness={0.46} />
       </mesh>
       {/* Deep recessed fan shroud cavity */}
       <mesh position={[-0.2, 0.59, 0.365]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.32, 0.32, 0.045, 24]} />
-        <meshStandardMaterial color="#090d14" roughness={0.94} />
+        <meshStandardMaterial color="#090c12" roughness={0.94} />
       </mesh>
       {/* Spinning 5-blade curved impeller */}
       <group ref={fanRef} position={[-0.2, 0.59, 0.382]}>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.065, 0.065, 0.04, 12]} />
-          <meshStandardMaterial color="#2a3446" metalness={0.8} roughness={0.35} />
+          <meshStandardMaterial color="#2c333f" metalness={0.68} roughness={0.42} />
         </mesh>
         {[0, 1, 2, 3, 4].map((bi) => {
           const ang = (bi / 5) * Math.PI * 2
@@ -774,7 +829,7 @@ export function AcUnit({ position, rotation = [0, 0, 0], metalMaps }) {
             <group key={bi} rotation={[0, 0, ang]}>
               <mesh position={[0.16, 0, 0]} rotation={[0.28, 0, 0]}>
                 <boxGeometry args={[0.24, 0.085, 0.012]} />
-                <meshStandardMaterial color="#42546e" metalness={0.76} roughness={0.34} />
+                <meshStandardMaterial color="#464f5e" metalness={0.58} roughness={0.46} />
               </mesh>
             </group>
           )
@@ -784,17 +839,17 @@ export function AcUnit({ position, rotation = [0, 0, 0], metalMaps }) {
       {[0.32, 0.21, 0.11].map((r) => (
         <mesh key={r} position={[-0.2, 0.59, 0.405]}>
           <torusGeometry args={[r, 0.011, 6, 28]} />
-          <meshStandardMaterial color="#586a84" metalness={0.82} roughness={0.34} />
+          <meshStandardMaterial color="#4e5868" metalness={0.62} roughness={0.48} />
         </mesh>
       ))}
-      <mesh position={[-0.2, 0.59, 0.406]}><boxGeometry args={[0.64, 0.012, 0.012]} /><meshStandardMaterial color="#4c5c73" metalness={0.82} /></mesh>
-      <mesh position={[-0.2, 0.59, 0.406]} rotation={[0, 0, Math.PI / 2]}><boxGeometry args={[0.64, 0.012, 0.012]} /><meshStandardMaterial color="#4c5c73" metalness={0.82} /></mesh>
+      <mesh position={[-0.2, 0.59, 0.406]}><boxGeometry args={[0.64, 0.012, 0.012]} /><meshStandardMaterial color="#4a5362" metalness={0.62} /></mesh>
+      <mesh position={[-0.2, 0.59, 0.406]} rotation={[0, 0, Math.PI / 2]}><boxGeometry args={[0.64, 0.012, 0.012]} /><meshStandardMaterial color="#4a5362" metalness={0.62} /></mesh>
 
       {/* Angled condenser louver slats */}
       {[0.28, 0.40, 0.52, 0.64, 0.76, 0.88].map((y) => (
         <mesh key={y} position={[0.36, y + 0.02, 0.366]} rotation={[0.28, 0, 0]}>
           <boxGeometry args={[0.36, 0.032, 0.024]} />
-          <meshStandardMaterial color="#151e2b" metalness={0.6} roughness={0.58} />
+          <meshStandardMaterial color="#212834" metalness={0.48} roughness={0.62} />
         </mesh>
       ))}
 
@@ -933,9 +988,9 @@ export function CommTower({ position = [-8.4, 3.5, -5.8], dishRef, beaconRef, be
         <cylinderGeometry args={[0.26, 0.26, 0.18, 12]} />
         <meshStandardMaterial color="#75869e" metalness={0.6} roughness={0.42} />
       </mesh>
-      {/* Scanning parabolic satellite dish */}
-      <group ref={dishRef} position={[0.52, 3.0, 0.22]}>
-        <SatelliteDish position={[0, -0.35, 0]} scale={0.88} />
+      {/* Scanning parabolic satellite dish tucked low so rim stays clear of 新德里 2099 */}
+      <group ref={dishRef} position={[0.45, 0.9, 0.15]}>
+        <SatelliteDish position={[0, -0.35, 0]} scale={0.58} />
       </group>
       {/* Top red aviation obstruction beacon */}
       <mesh position={[0, height + 0.18, 0]}>

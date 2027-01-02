@@ -36,13 +36,13 @@ export const hologramFragmentShader = /* glsl */ `
     float glitchSlot = floor(t * 7.5);
     float flick = hash11(glitchSlot) > 0.955 ? 0.72 + 0.28 * hash11(glitchSlot + 3.1) : 1.0;
 
-    vec3 col = mix(uColor, uAccent, vUv.y * 0.52 + fresnel * 0.48);
-    col += uAccent * sweep * 0.28;
-    float edge = smoothstep(0.0, 0.045, vUv.x) * smoothstep(1.0, 0.955, vUv.x)
-               * smoothstep(0.0, 0.055, vUv.y) * smoothstep(1.0, 0.945, vUv.y);
-    float border = (1.0 - edge) * 0.82;
-    float alpha = (uOpacity * scanFine * scanWide + fresnel * 0.28 + border * 0.58 + sweep * 0.10) * flick;
-    gl_FragColor = vec4(col * flick, clamp(alpha, 0.0, 0.92));
+    vec3 col = mix(uColor, uAccent, vUv.y * 0.42 + fresnel * 0.34);
+    col += uAccent * sweep * 0.14;
+    float edge = smoothstep(0.0, 0.05, vUv.x) * smoothstep(1.0, 0.95, vUv.x)
+               * smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+    float border = (1.0 - edge) * 0.85;
+    float alpha = (uOpacity * scanFine * scanWide + fresnel * 0.22 + border * 0.56 + sweep * 0.06) * flick;
+    gl_FragColor = vec4(col * flick * 0.98, clamp(alpha, 0.0, 0.85));
   }
 `
 
@@ -63,28 +63,27 @@ export const hologramFaceFragmentShader = /* glsl */ `
     float t = uTime + uPhase;
     // Occasional micro-flicker & subtle horizontal scan tear
     float slot = floor(t * 8.0);
-    float tearActive = step(0.968, hash11(slot));
+    float tearActive = step(0.972, hash11(slot));
     float tearBand = smoothstep(0.04, 0.0, abs(vUv.y - hash11(slot + 1.7)));
     vec2 uv = vUv;
-    uv.x += tearActive * tearBand * (hash11(slot + 5.3) - 0.5) * 0.022;
+    uv.x += tearActive * tearBand * (hash11(slot + 5.3) - 0.5) * 0.020;
 
-    // Very subtle RGB chromatic edge split during tear or at grazing angles
+    // Subtle RGB chromatic edge split during tear or at grazing angles
     float fresnel = pow(1.0 - abs(dot(vNormal, vViewDir)), 3.0);
-    float ca = 0.0018 + tearActive * tearBand * 0.006 + fresnel * 0.0025;
+    float ca = 0.0012 + tearActive * tearBand * 0.004 + fresnel * 0.0016;
     float r = texture2D(uMap, uv + vec2(ca, 0.0)).r;
     vec4 base = texture2D(uMap, uv);
     float b = texture2D(uMap, uv - vec2(ca, 0.0)).b;
 
-    vec3 col = vec3(r, base.g, b);
+    vec3 col = vec3(r, base.g, b) * 0.96;
 
-    // Crisp holographic scanlines + slow vertical refresh bar
-    float scan = 0.89 + 0.11 * sin(vUv.y * 230.0 - t * 6.0);
-    float refreshBar = smoothstep(0.075, 0.0, abs(fract(vUv.y - t * 0.14) - 0.5));
-    float flick = hash11(floor(t * 11.0)) > 0.97 ? 0.8 : 1.0;
+    // Animated scanlines + subtle digital UI refresh sweep bar
+    float scan = 0.94 + 0.06 * sin(vUv.y * 250.0 - t * 6.5);
+    float refreshBar = smoothstep(0.075, 0.0, abs(fract(vUv.y - t * 0.17) - 0.5));
+    float flick = hash11(floor(t * 11.0)) > 0.972 ? 0.88 : 1.0;
 
-    // Keep text vivid yet controlled so Bloom doesn't blow out letters
-    col = col * scan * flick + uAccent * refreshBar * 0.16 * base.a;
-    float alpha = base.a * (0.94 + 0.06 * scan) * flick;
+    col = col * scan * flick + uAccent * refreshBar * 0.06 * base.a;
+    float alpha = base.a * (0.97 + 0.03 * scan) * flick;
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(col, alpha);
   }

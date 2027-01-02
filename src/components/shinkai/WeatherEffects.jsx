@@ -57,15 +57,15 @@ export default function WeatherEffects({ quality = 'high', weather, scrollVelRef
   const dummy = useMemo(() => new THREE.Object3D(), [])
 
   const steamTex = useMemo(
-    () => createSoftGlowTexture('rgba(176, 198, 228, 0.24)', 'rgba(145, 168, 208, 0)'),
+    () => createSoftGlowTexture('rgba(205, 145, 225, 0.26)', 'rgba(138, 92, 198, 0)'),
     []
   )
   const moteWarmTex = useMemo(
-    () => createSoftGlowTexture('rgba(255, 204, 132, 0.56)', 'rgba(255, 128, 72, 0)'),
+    () => createSoftGlowTexture('rgba(255, 102, 212, 0.62)', 'rgba(255, 118, 46, 0)'),
     []
   )
   const moteCoolTex = useMemo(
-    () => createSoftGlowTexture('rgba(128, 206, 255, 0.50)', 'rgba(72, 148, 220, 0)'),
+    () => createSoftGlowTexture('rgba(0, 229, 255, 0.58)', 'rgba(22, 119, 255, 0)'),
     []
   )
   const splashTex = useMemo(() => createSplashRingTexture(), [])
@@ -222,13 +222,13 @@ export default function WeatherEffects({ quality = 'high', weather, scrollVelRef
 
     // Subtle twilight atmospheric motes catching warm amber & cool cyan bounce
     if (motesRef.current) {
-      const show = weather === 'storm' ? 0.12 : weather === 'drizzle' ? 0.42 : 0.72
+      const show = weather === 'storm' ? 0.06 : weather === 'drizzle' ? 0.18 : 0.28
       motesRef.current.children.forEach((sp, i) => {
         const m = motes[i]
         m.y += m.speed * dt
         if (m.y > 10.5) m.y = 0.7
         sp.position.set(m.x + Math.sin(t * 0.55 + m.phase) * 0.35, m.y, m.z)
-        sp.scale.setScalar(m.size)
+        sp.scale.setScalar(m.size * 0.65)
         sp.material.opacity = show * (0.35 + 0.65 * Math.sin(t * 1.45 + m.phase))
       })
     }

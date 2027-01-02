@@ -71,14 +71,14 @@ export default function SkyAnimations({ quality = 'high', weather }) {
   useFrame((state) => {
     const t = state.clock.elapsedTime
 
-    // Sweeping soft skyline searchlights blended gently into deep-blue dusk fog
+    // Keep sunset clouds crisp and uninterrupted during Dusk; soft beams appear only in Storm mode
     if (beamARef.current) {
       beamARef.current.rotation.z = Math.sin(t * 0.24) * 0.44 - 0.18
-      beamARef.current.children[0].material.opacity = weather === 'storm' ? 0.048 : 0.022
+      beamARef.current.children[0].material.opacity = weather === 'storm' ? 0.032 : 0.0
     }
     if (beamBRef.current) {
       beamBRef.current.rotation.z = Math.sin(t * 0.19 + 2.2) * 0.40 + 0.22
-      beamBRef.current.children[0].material.opacity = weather === 'storm' ? 0.044 : 0.018
+      beamBRef.current.children[0].material.opacity = weather === 'storm' ? 0.028 : 0.0
     }
 
     // Flapping distant birds gliding left-to-right across the sunset valley
@@ -156,14 +156,14 @@ export default function SkyAnimations({ quality = 'high', weather }) {
 
   return (
     <group>
-      {/* Sweeping skyline volumetric light cones */}
+      {/* Sweeping skyline volumetric neon light cones */}
       <group ref={beamARef} position={[-11, -1, -34]}>
         <mesh position={[0, 14, 0]}>
           <coneGeometry args={[3.4, 28, 20, 1, true]} />
           <meshBasicMaterial
-            color="#ffd180"
+            color="#ff20c8"
             transparent
-            opacity={0.022}
+            opacity={0.042}
             depthWrite={false}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
@@ -174,9 +174,9 @@ export default function SkyAnimations({ quality = 'high', weather }) {
         <mesh position={[0, 14, 0]}>
           <coneGeometry args={[3.1, 28, 20, 1, true]} />
           <meshBasicMaterial
-            color="#67d5ff"
+            color="#00e5ff"
             transparent
-            opacity={0.018}
+            opacity={0.038}
             depthWrite={false}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
@@ -267,22 +267,6 @@ export default function SkyAnimations({ quality = 'high', weather }) {
               color={[1.9, 0.22, 0.14]}
               transparent
               opacity={0.6}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Climbing broadcast signal pulse rings up the radio tower */}
-      <group ref={pulsesRef} position={[-8.4, 0, -5.8]}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.56, 0.025, 6, 22]} />
-            <meshBasicMaterial
-              color={i === 1 ? [0.42, 1.32, 1.8] : [1.8, 0.62, 0.34]}
-              transparent
-              opacity={0.5}
               depthWrite={false}
               toneMapped={false}
             />

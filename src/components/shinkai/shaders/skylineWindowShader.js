@@ -119,152 +119,183 @@ export const skylineWindowFragmentShader = /* glsl */ `
     return col * litLevel * blindMask * (0.38 + 0.62 * edgeAo);
   }
 
+  // Pick a distinct cyberpunk neon accent color per building so adjacent towers contrast richly
+  vec3 pickBuildingNeon(float seed) {
+    float r = fract(seed * 7.31);
+    if (r < 0.24) return vec3(0.0, 0.90, 1.0);       // Electric cyan (#00E5FF)
+    if (r < 0.44) return vec3(0.09, 0.47, 1.0);      // Neon blue (#1677FF)
+    if (r < 0.66) return vec3(1.0, 0.13, 0.78);      // Hot magenta (#FF20C8)
+    if (r < 0.82) return vec3(0.55, 0.21, 1.0);      // Deep violet (#8B35FF)
+    return vec3(1.0, 0.46, 0.18);                    // Warm orange (#FF762E)
+  }
+
   void main() {
     vec3 N = normalize(vWorldNormal);
     vec3 V = normalize(cameraPosition - vWorldPos);
-    float isSide = 1.0 - step(0.68, abs(N.y));
     float isRoof = step(0.68, N.y);
 
-    // Motivated deep-blue moonlight key + warm sunset horizon rim (aligned exactly with ShinkaiScene)
-    vec3 moonDir = normalize(vec3(-0.68, 0.56, -0.42));
-    vec3 rimDir = normalize(vec3(0.32, 0.14, -1.0));
+    // Motivated cool blue-violet moonlight key + fiery sunset horizon rim (aligned with ShinkaiScene)
+    vec3 moonDir = normalize(vec3(-0.66, 0.56, -0.44));
+    vec3 rimDir = normalize(vec3(0.10, 0.14, -1.0));
     float ndlMoon = max(dot(N, moonDir), 0.0);
     float ndlRim = max(dot(N, rimDir), 0.0) * (1.0 - uStorm * 0.72);
-    float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
+    float fresnel = pow(1.0 - max(dot(V, N), 0.0), 3.6);
 
-    // Shared Blade Runner 2049 sky reflection (deep navy-blue zenith -> muted magenta mid -> warm orange horizon)
+    vec3 bldgNeon = pickBuildingNeon(vSeed);
+    vec3 neighborNeon = pickBuildingNeon(vSeed + 0.37);
+
+    // Restrained dark reflective sky & neon sheen across dark obsidian glass facades
     vec3 reflDir = reflect(-V, N);
-    float rH = clamp(reflDir.y * 0.85 + 0.28, 0.0, 1.0);
-    vec3 skyHorizon = mix(vec3(0.58, 0.24, 0.095), vec3(0.06, 0.075, 0.14), uStorm * 0.84 + uDrizzle * 0.34);
-    vec3 skyMidRefl = mix(vec3(0.18, 0.085, 0.195), vec3(0.028, 0.028, 0.068), uStorm * 0.82);
-    vec3 skyZenith = mix(vec3(0.032, 0.048, 0.145), vec3(0.010, 0.018, 0.046), uStorm * 0.82);
+    float rH = clamp(reflDir.y * 0.85 + 0.26, 0.0, 1.0);
+    vec3 skyHorizon = mix(vec3(0.42, 0.14, 0.06), vec3(0.05, 0.05, 0.10), uStorm * 0.84 + uDrizzle * 0.34);
+    vec3 skyMidRefl = mix(vec3(0.16, 0.05, 0.16), vec3(0.02, 0.02, 0.05), uStorm * 0.82);
+    vec3 skyZenith = mix(vec3(0.022, 0.024, 0.088), vec3(0.008, 0.010, 0.032), uStorm * 0.82);
     vec3 envRefl = mix(skyHorizon, skyMidRefl, smoothstep(0.0, 0.34, rH));
     envRefl = mix(envRefl, skyZenith, smoothstep(0.32, 0.72, rH));
-    envRefl += vec3(0.52, 0.62, 1.0) * uLightning * 0.82;
+    float sideNeonBias = smoothstep(-0.8, 0.8, reflDir.x);
+    envRefl += mix(vec3(0.62, 0.08, 0.48), vec3(0.0, 0.48, 0.68), sideNeonBias) * smoothstep(0.48, 0.0, rH) * 0.12;
+    envRefl += vec3(0.45, 0.52, 0.95) * uLightning * 0.75;
 
-    // Subtle city-window specular twinkle reflected across glossy glass facades
     float twinkleSeed = hash21(floor(vec2(reflDir.x * 22.0, reflDir.y * 34.0)) + floor(vSeed * 29.0));
-    envRefl += mix(vec3(1.0, 0.64, 0.36), vec3(0.44, 0.82, 1.0), fract(twinkleSeed * 7.7))
-             * step(0.88, twinkleSeed) * 0.13;
+    envRefl += mix(vec3(0.85, 0.14, 0.68), vec3(0.0, 0.78, 0.95), fract(twinkleSeed * 7.7))
+             * step(0.88, twinkleSeed) * 0.14;
 
-    // Normalized height [0..1] along the full tower for street bounce & podium transitions
+    // Grounded neon street-canyon upward bounce confined to the lower quarter of towers
     float normH = clamp(vLocalPos.y, 0.0, 1.0);
-    // Warm orange/sodium street-level upward bounce along the lower third of buildings
-    float streetBounce = exp(-normH * 4.2) * (0.55 + 0.45 * max(-N.y * 0.4 + 0.6, 0.0));
-    vec3 streetGlowCol = mix(vec3(1.0, 0.48, 0.24), vec3(0.46, 0.60, 0.92), uStorm * 0.58);
+    float streetBounce = exp(-normH * 4.5) * (0.55 + 0.45 * max(-N.y * 0.35 + 0.65, 0.0));
+    float sidePos = smoothstep(-28.0, 28.0, vWorldPos.x);
+    vec3 streetCanyonLeft = vec3(0.76, 0.10, 0.56);
+    vec3 streetCanyonMid = vec3(0.34, 0.12, 0.66);
+    vec3 streetCanyonRight = vec3(0.0, 0.56, 0.78);
+    vec3 streetGlowCol = mix(streetCanyonLeft, streetCanyonMid, smoothstep(0.0, 0.52, sidePos));
+    streetGlowCol = mix(streetGlowCol, streetCanyonRight, smoothstep(0.45, 1.0, sidePos));
+    streetGlowCol = mix(streetGlowCol, bldgNeon, 0.28);
+    streetGlowCol = mix(streetGlowCol, vec3(0.24, 0.36, 0.75), uStorm * 0.52);
 
-    // Physical facade grid scale driven by each tower's actual world width & height
     float worldU = vUv.x * max(vTierHeight.x, vTierHeight.z);
     float worldV = vUv.y * vTierHeight.y;
-    // Architectural bay size: ~1.15m wide mullions, ~0.88m floor-to-floor rhythm
-    vec2 gridUv = vec2(worldU * 0.88, worldV * 1.12);
+    vec2 gridUv = vec2(worldU * 0.92, worldV * 1.18);
     vec2 cellId = floor(gridUv);
     vec2 cellUv = fract(gridUv);
+
+    // Thin razor-sharp vertical glowing neon architectural corner strips
+    float uSpan = max(vTierHeight.x, vTierHeight.z);
+    float edgeU = min(worldU, max(uSpan - worldU, 0.0));
+    float edgeMaskA = 1.0 - smoothstep(0.02, 0.11, edgeU);
+    float cornerFactor = smoothstep(0.43, 0.498, abs(vLocalPos.x)) * smoothstep(0.38, 0.495, abs(vLocalPos.z));
+    float hasCornerStrip = step(0.44, vSeed) * (1.0 - isRoof);
+    float stripActive = max(edgeMaskA * 0.55, cornerFactor) * step(0.10, normH) * step(normH, 0.985) * hasCornerStrip;
+
+    // Selective razor-thin horizontal setback / crown LED bands
+    float beltBand = step(0.985, fract(normH * 4.0 + vSeed * 0.5)) * step(0.68, vSeed) * (1.0 - isRoof);
+    float neonHaloFalloff = (exp(-max(edgeU, 0.0) * 3.0) * 0.22 + beltBand * 0.12) * hasCornerStrip;
 
     vec3 col = vec3(0.0);
 
     if (isRoof > 0.5) {
-      // Dark tar-gravel architectural rooftop membrane with deep-blue sky ambient + moonlight rim
-      float grit = hash21(floor(vUv * 28.0) + floor(vSeed * 53.0)) * 0.08;
-      vec3 roofBase = vec3(0.036, 0.048, 0.078) + grit * 0.18;
-      col = roofBase * (0.78 + ndlMoon * vec3(0.55, 0.78, 1.15) * 1.15);
+      float grit = hash21(floor(vUv * 28.0) + floor(vSeed * 53.0)) * 0.05;
+      vec3 roofBase = vec3(0.018, 0.020, 0.038) + grit * 0.10;
+      col = roofBase * (0.72 + ndlMoon * vec3(0.48, 0.68, 1.05) * 1.1);
+      col += bldgNeon * 0.04;
     } else if (vPartType > 1.5 && vPartType < 2.5) {
-      // PartType 2: Recessed dark mechanical louver floors
       float louver = 0.45 + 0.55 * step(0.42, fract(worldV * 7.5));
       float vertFin = step(0.92, fract(worldU * 0.6));
-      vec3 louverCol = vec3(0.028, 0.042, 0.068) * louver + vec3(0.040, 0.056, 0.088) * vertFin;
-      col = louverCol * (0.72 + ndlMoon * vec3(0.52, 0.74, 1.1) * 1.15 + ndlRim * vec3(1.0, 0.48, 0.24) * 0.62);
-      col += streetGlowCol * streetBounce * 0.08;
+      vec3 louverCol = vec3(0.014, 0.018, 0.034) * louver + vec3(0.022, 0.028, 0.048) * vertFin;
+      col = louverCol * (0.68 + ndlMoon * vec3(0.46, 0.66, 1.05) * 1.15 + ndlRim * vec3(1.0, 0.44, 0.18) * 0.65);
+      col += streetGlowCol * streetBounce * 0.10;
+      float mechLed = smoothstep(0.48, 0.42, abs(fract(worldV * 1.2) - 0.5)) * step(0.68, fract(vSeed * 3.7));
+      col += bldgNeon * mechLed * 0.65;
     } else if (vPartType > 0.5 && vPartType < 1.5) {
-      // PartType 1: Weathered brutalist precast concrete / brushed aluminum columns, balconies, pipes & parapets
+      // Dark gritty brutalist concrete & brushed steel catching localized neon rim bounce
       float grain = hash21(floor(vec2(worldU * 6.0, worldV * 6.0)) + floor(vSeed * 17.0));
       float macroWear = hash21(floor(vec2(worldU * 0.8, worldV * 0.4)) + floor(vSeed * 31.0));
-      // Subtle vertical rain-streak dirt & oxidized rust bleeding under panel ledges
       float streakCol = hash21(vec2(floor(worldU * 2.8), floor(vSeed * 43.0)));
       float rainStreak = smoothstep(0.68, 0.94, streakCol) * (1.0 - fract(worldV * 0.52));
       float panelSeam = step(0.95, fract(worldU * 0.48)) + step(0.94, fract(worldV * 0.52));
 
-      vec3 concreteTone = mix(vec3(0.052, 0.064, 0.095), vec3(0.082, 0.088, 0.118), fract(vSeed * 5.3));
-      vec3 rustTint = vec3(0.115, 0.056, 0.036);
-      vec3 baseTone = mix(concreteTone, rustTint, rainStreak * step(0.75, macroWear) * 0.42);
-      baseTone *= (0.84 + grain * 0.24 - rainStreak * 0.15) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.34);
+      vec3 concreteTone = mix(vec3(0.022, 0.026, 0.046), vec3(0.036, 0.038, 0.062), fract(vSeed * 5.3));
+      vec3 rustTint = vec3(0.056, 0.028, 0.028);
+      vec3 baseTone = mix(concreteTone, rustTint, rainStreak * step(0.75, macroWear) * 0.38);
+      baseTone *= (0.86 + grain * 0.24 - rainStreak * 0.18) * (1.0 - clamp(panelSeam, 0.0, 1.0) * 0.38);
 
-      // Subtle architectural podium storefront warmth near street level
-      float isLobby = step(vLocalPos.y, 0.055) * step(0.32, fract(worldU * 0.55)) * step(0.28, fract(worldV * 1.1)) * step(0.42, vSeed);
-      vec3 litMetal = baseTone * (0.62 + ndlMoon * vec3(0.56, 0.76, 1.12) * 1.25 + ndlRim * vec3(1.0, 0.48, 0.26) * 0.72);
-      litMetal += envRefl * (0.07 + fresnel * 0.18);
-      litMetal += vec3(0.95, 0.62, 0.32) * isLobby * 0.32;
+      float isLobby = step(vLocalPos.y, 0.06) * step(0.32, fract(worldU * 0.55)) * step(0.26, fract(worldV * 1.1)) * step(0.42, vSeed);
+      vec3 litMetal = baseTone * (0.58 + ndlMoon * vec3(0.52, 0.72, 1.15) * 1.2 + ndlRim * vec3(1.0, 0.46, 0.20) * 0.75);
+      litMetal += envRefl * (0.05 + fresnel * 0.16);
+      // Localized neon edge bounce onto adjacent concrete without washing out walls
+      litMetal += bldgNeon * neonHaloFalloff * 0.34;
+      litMetal += neighborNeon * (0.02 + max(N.x, 0.0) * 0.05);
+      litMetal += mix(vec3(1.0, 0.56, 0.24), bldgNeon, 0.45) * isLobby * 0.45;
       litMetal += streetGlowCol * streetBounce * 0.18;
       col = litMetal;
     } else {
-      // PartType 0 (Curtain-Wall Shaft) & PartType 3 (Crown Glass / Skybridge Glazing)
       bool isAccentTier = vPartType > 2.5;
       float camDist = length(cameraPosition - vWorldPos);
 
-      // Distinct architectural mullions: vertical anodized aluminum fins, heavy pilasters & recessed sill frames
       float vMullion = step(cellUv.x, 0.095) + step(0.905, cellUv.x);
       float hSpandrel = step(cellUv.y, 0.22) + step(0.94, cellUv.y);
       float isHeavyCol = step(3.0, mod(cellId.x, 4.0)) * step(cellUv.x, 0.16);
       float frameMask = clamp(vMullion + hSpandrel + isHeavyCol, 0.0, 1.0);
-      // Inner recessed window bezel AO ring for crisp frame depth
       float bezelShadow = smoothstep(0.095, 0.135, cellUv.x) * smoothstep(0.905, 0.865, cellUv.x)
                         * smoothstep(0.22, 0.265, cellUv.y) * smoothstep(0.94, 0.895, cellUv.y);
 
-      float colTone = 0.048 + 0.024 * fract(vSeed * 9.7);
-      vec3 frameBase = vec3(colTone, colTone * 1.18, colTone * 1.52);
-      vec3 frameCol = frameBase * (0.62 + ndlMoon * vec3(0.58, 0.78, 1.14) * 1.2 + ndlRim * vec3(1.0, 0.48, 0.26) * 0.68);
-      frameCol += envRefl * 0.10;
-      frameCol += streetGlowCol * streetBounce * 0.12;
+      float colTone = 0.022 + 0.014 * fract(vSeed * 9.7);
+      vec3 frameBase = vec3(colTone, colTone * 1.08, colTone * 1.48);
+      vec3 frameCol = frameBase * (0.62 + ndlMoon * vec3(0.52, 0.72, 1.15) * 1.2 + ndlRim * vec3(1.0, 0.46, 0.20) * 0.72);
+      frameCol += envRefl * 0.06;
+      frameCol += bldgNeon * neonHaloFalloff * 0.28;
+      frameCol += streetGlowCol * streetBounce * 0.14;
 
-      // Dark tinted reflective curtain-wall glass (roughness 0.12, metalness 0.85)
-      vec3 glassTint = mix(vec3(0.026, 0.052, 0.098), vec3(0.020, 0.038, 0.076), fract(vSeed * 3.1));
-      float specMoon = ggxSpec(N, V, moonDir, 0.12);
+      // Dark wet obsidian skyscraper curtain-wall glass
+      vec3 glassTint = mix(vec3(0.010, 0.020, 0.048), vec3(0.014, 0.014, 0.042), fract(vSeed * 3.1));
+      float specMoon = ggxSpec(N, V, moonDir, 0.11);
       float specRim = ggxSpec(N, V, rimDir, 0.16) * (1.0 - uStorm * 0.72);
-      float glassFresnel = 0.16 + 0.78 * fresnel;
-      vec3 glassRefl = glassTint * 0.42 + envRefl * (0.66 + 0.54 * glassFresnel)
-                     + vec3(0.62, 0.80, 1.10) * specMoon * 0.46
-                     + vec3(1.0, 0.54, 0.28) * specRim * 0.34;
-      glassRefl += streetGlowCol * streetBounce * 0.10;
+      float glassFresnel = 0.14 + 0.80 * fresnel;
+      vec3 glassRefl = glassTint * 0.42 + envRefl * (0.58 + 0.46 * glassFresnel)
+                     + vec3(0.54, 0.74, 1.12) * specMoon * 0.48
+                     + vec3(1.0, 0.48, 0.20) * specRim * 0.36;
+      glassRefl += streetGlowCol * streetBounce * 0.12;
 
-      // Organic, irregular office lighting clustered by floor bands and 3-bay suites
+      // High-contrast selective room illumination (~40% lit, dark unlit panes preserve sleek skyscraper realism)
       float floorBand = hash21(vec2(cellId.y, floor(vSeed * 97.0)));
       float suiteGroup = floor(cellId.x / 3.0);
       float suiteRnd = hash21(vec2(suiteGroup, cellId.y * 1.37 + floor(vSeed * 61.0)));
       float bayRnd = hash21(cellId + floor(vSeed * 31.0));
 
-      float floorActive = smoothstep(0.24, 0.46, floorBand);
-      float suiteActive = step(0.42 - floorActive * 0.22, suiteRnd);
-      float bayActive = step(0.22, bayRnd);
+      float floorActive = smoothstep(0.28, 0.52, floorBand);
+      float suiteActive = step(0.46 - floorActive * 0.20, suiteRnd);
+      float bayActive = step(0.24, bayRnd);
       float occupied = floorActive * suiteActive * bayActive;
       if (isAccentTier) {
-        occupied = max(occupied, 0.52 * step(0.34, suiteRnd));
+        occupied = max(occupied, 0.56 * step(0.38, suiteRnd));
       }
 
       float switchOff = step(0.955, bayRnd) * step(0.75, sin(uTime * 0.65 + bayRnd * 48.0));
-      occupied *= (1.0 - switchOff * 0.72);
+      occupied *= (1.0 - switchOff * 0.70);
 
-      // Realistic color temperatures: warm tungsten (2700-3200K), cool fluorescent (4500-5500K), rare muted cyan/amber accents
-      float tempRoll = clamp(hash21(vec2(suiteGroup, cellId.y + 4.9)) + (vColorTemp - 0.5) * 0.68, 0.0, 1.0);
+      // Pinpoint vibrant neon window colors: cyan, magenta, blue, violet + warm amber tungsten
+      float tempRoll = clamp(hash21(vec2(suiteGroup, cellId.y + 4.9)) + (vColorTemp - 0.5) * 0.78, 0.0, 1.0);
       vec3 lampCol;
-      if (tempRoll < 0.42) {
-        lampCol = vec3(1.0, 0.72, 0.42);
-      } else if (tempRoll < 0.64) {
-        lampCol = vec3(1.0, 0.84, 0.60);
-      } else if (tempRoll < 0.91) {
-        lampCol = vec3(0.76, 0.88, 1.0);
-      } else if (tempRoll < 0.965) {
-        lampCol = vec3(0.38, 0.80, 0.96);
+      if (tempRoll < 0.26) {
+        lampCol = vec3(0.0, 0.92, 1.15);      // Electric cyan
+      } else if (tempRoll < 0.40) {
+        lampCol = vec3(1.05, 0.14, 0.80);     // Hot magenta
+      } else if (tempRoll < 0.50) {
+        lampCol = vec3(0.58, 0.22, 1.12);     // Deep violet
+      } else if (tempRoll < 0.62) {
+        lampCol = vec3(0.14, 0.54, 1.15);     // Neon blue
+      } else if (tempRoll < 0.84) {
+        lampCol = vec3(1.08, 0.62, 0.28);     // Warm amber tungsten
       } else {
-        lampCol = vec3(1.0, 0.56, 0.34);
+        lampCol = vec3(0.84, 0.94, 1.12);     // Crisp office white
       }
+      lampCol = mix(lampCol, bldgNeon * 1.15, 0.18);
 
-      float peakCluster = step(0.88, suiteRnd) * step(0.76, floorBand);
-      float litIntensity = occupied * (0.26 + 0.40 * bayRnd + peakCluster * 0.48);
+      float peakCluster = step(0.84, suiteRnd) * step(0.72, floorBand);
+      float litIntensity = occupied * (0.42 + 0.58 * bayRnd + peakCluster * 0.65);
 
       vec3 interior = vec3(0.0);
       if (litIntensity > 0.01) {
-        // Shader LOD: full 3D ray-box interior parallax on foreground/midground (< 62m), lightweight gradient beyond
-        if (camDist < 62.0) {
+        if (camDist < 68.0) {
           vec3 worldUp = vec3(0.0, 1.0, 0.0);
           vec3 T = normalize(cross(worldUp, N));
           vec3 B = cross(N, T);
@@ -273,29 +304,39 @@ export const skylineWindowFragmentShader = /* glsl */ `
           vec2 paneUv = clamp((cellUv - vec2(0.095, 0.22)) / vec2(0.81, 0.72), 0.0, 1.0);
           interior = sampleInteriorRoom(paneUv, localRay, cellId, litIntensity, lampCol);
         } else {
-          interior = lampCol * litIntensity * (0.42 + 0.35 * cellUv.y);
+          interior = lampCol * litIntensity * (0.50 + 0.42 * cellUv.y);
         }
       }
 
       vec3 glassCol = (glassRefl * (1.0 - occupied * 0.22) + interior) * (0.76 + 0.24 * bezelShadow);
       col = mix(glassCol, frameCol, frameMask);
 
-      // Restrained architectural crown accent strip only on select skyscrapers (~18%) to avoid excessive neon
-      float hasCrownStrip = step(0.82, vSeed) * (isAccentTier ? 1.0 : 0.0) * smoothstep(0.84, 0.97, vUv.y);
-      vec3 stripCol = fract(vSeed * 11.3) > 0.45 ? vec3(0.32, 0.94, 1.24) : vec3(1.18, 0.50, 0.26);
-      col += stripCol * hasCrownStrip * 0.62;
+      // Crisp crown neon bar along top edge of select buildings
+      float hasCrownStrip = step(0.60, vSeed) * (isAccentTier ? 0.9 : 0.6) * smoothstep(0.955, 0.992, vUv.y);
+      col += bldgNeon * hasCrownStrip * 0.72;
     }
 
-    // Height-based exponential atmospheric perspective blending smoothly into deep-blue / magenta / warm orange BR2049 dusk haze
+    // Crisp light-emitting vertical corner LED strips + thin horizontal architectural accents
+    if (stripActive > 0.01) {
+      float pulse = 0.90 + 0.10 * sin(uTime * 1.2 + vSeed * 18.0);
+      col += bldgNeon * stripActive * 1.32 * pulse;
+    }
+    if (beltBand > 0.5) {
+      col += bldgNeon * 0.48;
+    }
+
+    // Rich dark purple-indigo & warm sunset aerial perspective (never washes out contrast!)
     float dist = length(cameraPosition - vWorldPos);
     float heightFactor = exp(-max(vWorldPos.y + 4.0, 0.0) * 0.036);
-    float fogAmount = 1.0 - exp(-pow(dist * uFogDensity * (0.76 + 0.56 * heightFactor), 2.0));
-    vec3 upperFogTint = mix(uFogColor, vec3(0.052, 0.056, 0.148), 0.64 * (1.0 - uStorm * 0.72));
-    vec3 midFogTint = mix(uFogColor, vec3(0.165, 0.072, 0.155), 0.54 * (1.0 - uStorm * 0.76));
-    vec3 horizFogTint = mix(uFogColor, vec3(0.245, 0.098, 0.088), 0.50 * (1.0 - uStorm * 0.8));
+    float fd = dist * uFogDensity * (0.72 + 0.48 * heightFactor);
+    float fogAmount = 1.0 - exp(-(fd * fd));
+    vec3 upperFogTint = mix(uFogColor, vec3(0.048, 0.026, 0.125), 0.62 * (1.0 - uStorm * 0.72));
+    vec3 midFogTint = mix(uFogColor, vec3(0.145, 0.046, 0.165), 0.54 * (1.0 - uStorm * 0.76));
+    vec3 horizFogTint = mix(uFogColor, vec3(0.24, 0.082, 0.105), 0.48 * (1.0 - uStorm * 0.8));
+    midFogTint = mix(midFogTint, vec3(0.04, 0.13, 0.24), smoothstep(10.0, 48.0, vWorldPos.x) * 0.36);
     vec3 aerialColor = mix(horizFogTint, midFogTint, smoothstep(0.0, 0.55, 1.0 - heightFactor));
     aerialColor = mix(aerialColor, upperFogTint, smoothstep(0.45, 1.0, 1.0 - heightFactor));
-    col = mix(col, aerialColor, clamp(fogAmount, 0.0, 0.96));
+    col = mix(col, aerialColor, clamp(fogAmount * 0.84, 0.0, 0.88));
 
     gl_FragColor = vec4(col, 1.0);
   }

@@ -18,7 +18,7 @@ import {
   headlightBeamVert,
 } from './metroTrainGeometry.js'
 
-const CAR_COUNT = 5
+const CAR_COUNT = 8
 const VIADUCT_SPAN = 136
 const SLEEPER_SPACING = 0.62
 const SLEEPER_COUNT = Math.floor((VIADUCT_SPAN - 4) / SLEEPER_SPACING)
@@ -712,14 +712,14 @@ export default function MetroTrain({ position = [0, 1.4, -27] }) {
 
   const colors = useMemo(
     () => ({
-      cyanAccent: new THREE.Color('#3ad8ff').multiplyScalar(1.32),
-      interiorWarm: new THREE.Color('#ffe09e').multiplyScalar(1.62),
-      cabGlow: new THREE.Color('#4cd2ff').multiplyScalar(1.18),
-      headLight: new THREE.Color('#fff6e0').multiplyScalar(2.25),
-      headLightSoft: new THREE.Color('#fff4d8').multiplyScalar(1.38),
-      tailLight: new THREE.Color('#ff3428').multiplyScalar(2.05),
-      railAmber: new THREE.Color('#ff9f52').multiplyScalar(1.12),
-      railCyan: new THREE.Color('#44c8f5').multiplyScalar(1.08),
+      cyanAccent: new THREE.Color('#00e5ff').multiplyScalar(1.75),
+      interiorWarm: new THREE.Color('#ffe09e').multiplyScalar(1.72),
+      cabGlow: new THREE.Color('#00e5ff').multiplyScalar(1.55),
+      headLight: new THREE.Color('#fff6e0').multiplyScalar(2.35),
+      headLightSoft: new THREE.Color('#fff4d8').multiplyScalar(1.5),
+      tailLight: new THREE.Color('#ff20c8').multiplyScalar(2.15),
+      railAmber: new THREE.Color('#ff762e').multiplyScalar(1.55),
+      railCyan: new THREE.Color('#00e5ff').multiplyScalar(1.62),
     }),
     []
   )
@@ -751,8 +751,8 @@ export default function MetroTrain({ position = [0, 1.4, -27] }) {
   useFrame((state) => {
     if (!trainRef.current) return
     const t = state.clock.elapsedTime
-    // Preserves continuous horizontal sweep; offset phase so the sleek metro is framed early on load
-    const cycle = (t * 0.056 + 0.46) % 1
+    // Calm cinematic horizontal sweep; 8 cars span across entire central viaduct behind DEV.LAB & ANIME 129+
+    const cycle = (t * 0.004 + 0.62) % 1
     const nextX = -68 + cycle * 136
     let dx = nextX - lastXRef.current
     if (dx < -40) dx = 0 // loop wrap reset

@@ -19,7 +19,7 @@ function RendererSync({ quality, shadowLightRef }) {
     const cap = quality === 'high' ? 2 : 1.25
     gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap))
     gl.toneMapping = THREE.ACESFilmicToneMapping
-    gl.toneMappingExposure = 1.1
+    gl.toneMappingExposure = 0.98
     gl.outputColorSpace = THREE.SRGBColorSpace
     gl.shadowMap.enabled = true
     gl.shadowMap.type = THREE.PCFSoftShadowMap
@@ -47,7 +47,7 @@ function SkyDome({ weather, lightningRef }) {
       uStorm: { value: 0 },
       uDrizzle: { value: 0 },
       uLightning: { value: 0 },
-      uSunDir: { value: new THREE.Vector3(0.32, 0.14, -1.0).normalize() },
+      uSunDir: { value: new THREE.Vector3(0.06, 0.14, -1.0).normalize() },
     }),
     []
   )
@@ -96,8 +96,8 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
 
-  const fogColor = weather === 'storm' ? '#050811' : weather === 'drizzle' ? '#080c1a' : '#0c1024'
-  const fogDensity = weather === 'storm' ? 0.022 : weather === 'drizzle' ? 0.019 : 0.0162
+  const fogColor = weather === 'storm' ? '#050612' : weather === 'drizzle' ? '#09071a' : '#0b081b'
+  const fogDensity = weather === 'storm' ? 0.0205 : weather === 'drizzle' ? 0.0172 : 0.0148
   const shadowSize = quality === 'high' ? 2048 : 1024
   const envRes = quality === 'high' ? 256 : 128
 
@@ -107,80 +107,107 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
       <color attach="background" args={[fogColor]} />
       <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
 
-      {/* Offline procedural IBL environment map matching the Blade Runner 2049 deep-blue + amber sunset rig */}
+      {/* Controlled moody procedural IBL environment map so dark metal & wet concrete keep rich contrast */}
       <Environment
         resolution={envRes}
         frames={1}
-        environmentIntensity={weather === 'storm' ? 0.42 : weather === 'drizzle' ? 0.56 : 0.78}
+        environmentIntensity={weather === 'storm' ? 0.34 : weather === 'drizzle' ? 0.44 : 0.56}
       >
-        {/* Deep cobalt-blue zenith sky dome */}
+        {/* Deep midnight-indigo zenith */}
         <Lightformer
           form="circle"
-          intensity={1.35}
-          color="#28488c"
+          intensity={1.05}
+          color="#242266"
           position={[0, 12, 0]}
           rotation={[Math.PI / 2, 0, 0]}
           scale={[42, 42, 1]}
         />
-        {/* Muted magenta-indigo mid-atmosphere wash */}
+        {/* Hot magenta neon city flank bounce on left */}
+        <Lightformer
+          form="circle"
+          intensity={1.65}
+          color="#ff20c8"
+          position={[-16, 4.5, -8]}
+          rotation={[0.15, 0.72, 0]}
+          scale={[22, 12, 1]}
+        />
+        {/* Deep violet mid-atmosphere wash */}
+        <Lightformer
+          form="circle"
+          intensity={1.1}
+          color="#6b28cc"
+          position={[-8, 7.2, -16]}
+          rotation={[0.25, 0.35, 0]}
+          scale={[24, 14, 1]}
+        />
+        {/* Vivid warm orange sunset horizon scattering */}
+        <Lightformer
+          form="circle"
+          intensity={1.95}
+          color="#ff762e"
+          position={[2, 3.0, -18]}
+          rotation={[0, -0.1, 0]}
+          scale={[26, 12, 1]}
+        />
+        {/* Electric cyan urban reflection on right-back flank */}
+        <Lightformer
+          form="circle"
+          intensity={1.85}
+          color="#00e5ff"
+          position={[14, 3.5, -10]}
+          rotation={[0, -0.78, 0]}
+          scale={[20, 12, 1]}
+        />
+        {/* Neon blue left-mid architectural bounce */}
         <Lightformer
           form="circle"
           intensity={1.25}
-          color="#803d74"
-          position={[-10, 6.5, -14]}
-          rotation={[0.25, 0.45, 0]}
-          scale={[28, 16, 1]}
+          color="#1677ff"
+          position={[-10, 3.0, -2]}
+          rotation={[0, Math.PI / 2.2, 0]}
+          scale={[16, 10, 1]}
         />
-        {/* Warm orange sunset horizon scattering (aligned with uSunDir on right-back) */}
+        {/* Pink-magenta accent on far right */}
         <Lightformer
           form="circle"
-          intensity={2.25}
-          color="#ff8338"
-          position={[9, 3.0, -16]}
-          rotation={[0, -0.32, 0]}
-          scale={[32, 14, 1]}
+          intensity={1.55}
+          color="#ff20c8"
+          position={[18, 2.2, 2]}
+          rotation={[0, -Math.PI / 2, 0]}
+          scale={[16, 10, 1]}
         />
-        {/* Restrained cool cyan urban neon bounce on right flank */}
+        {/* Subtle cobalt twilight fill on +Z side */}
         <Lightformer
           form="circle"
           intensity={0.95}
-          color="#46bce8"
-          position={[18, 2.5, 4]}
-          rotation={[0, -Math.PI / 2, 0]}
-          scale={[20, 12, 1]}
-        />
-        {/* Deep-blue twilight city bounce on camera-facing +Z side so rooftop props & train never crush black */}
-        <Lightformer
-          form="circle"
-          intensity={1.35}
-          color="#4e74b5"
+          color="#3a4a8f"
           position={[0, 3.2, 18]}
           rotation={[0, Math.PI, 0]}
-          scale={[34, 16, 1]}
+          scale={[32, 14, 1]}
         />
-        {/* Subtle warm amber-slate ground bounce */}
+        {/* Subtle dark violet wet ground bounce */}
         <Lightformer
           form="circle"
-          intensity={0.48}
-          color="#9e5244"
+          intensity={0.36}
+          color="#5c1d4c"
           position={[0, -10, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={[30, 30, 1]}
+          scale={[32, 32, 1]}
         />
       </Environment>
 
       <SkyDome weather={weather} lightningRef={lightningRef} />
       <LightningController weather={weather} lightningRef={lightningRef} />
 
-      {/* Motivated lighting: deep cobalt-blue ambient sky + cool blue moonlight shadow key + warm orange sunset rim */}
+      {/* Grounded moody lighting: dark violet-indigo hemisphere + cool blue moonlight shadow key + crisp orange sunset rim */}
       <hemisphereLight
-        args={['#355ca8', '#221820', weather === 'storm' ? 0.42 : weather === 'drizzle' ? 0.56 : 0.78]}
+        args={['#3c3e98', '#180d22', weather === 'storm' ? 0.36 : weather === 'drizzle' ? 0.46 : 0.62]}
       />
       <directionalLight
         ref={moonLightRef}
-        position={[-20, 16, -12]}
-        intensity={weather === 'storm' ? 0.85 : weather === 'drizzle' ? 1.18 : 1.50}
-        color="#8fb4f0"
+        position={[-18, 16, -12]}
+        intensity={weather === 'storm' ? 0.80 : weather === 'drizzle' ? 1.05 : 1.32}
+        color="#7ea4f0"
         castShadow
         shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-28}
@@ -193,11 +220,11 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         shadow-normalBias={0.03}
         shadow-radius={4}
       />
-      {/* Warm orange sunset horizon key aligned EXACTLY with sky uSunDir ([0.32, 0.14, -1.0]) */}
+      {/* Warm orange sunset horizon rim aligned with sky uSunDir ([0.06, 0.14, -1.0]) */}
       <directionalLight
-        position={[18, 5.2, -26]}
+        position={[3, 5.2, -26]}
         intensity={weather === 'storm' ? 0.18 : weather === 'drizzle' ? 0.42 : 0.92}
-        color="#ff7a36"
+        color="#ff762e"
       />
 
       <RooftopEnvironment
@@ -296,7 +323,7 @@ export default function ShinkaiScene({
             antialias: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.06,
+            toneMappingExposure: 1.14,
             outputColorSpace: THREE.SRGBColorSpace,
             stencil: false,
           }}
@@ -305,7 +332,7 @@ export default function ShinkaiScene({
             gl.shadowMap.enabled = true
             gl.shadowMap.type = THREE.PCFSoftShadowMap
             gl.toneMapping = THREE.ACESFilmicToneMapping
-            gl.toneMappingExposure = 1.06
+            gl.toneMappingExposure = 1.14
             gl.outputColorSpace = THREE.SRGBColorSpace
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
@@ -324,14 +351,14 @@ export default function ShinkaiScene({
             />
           </Suspense>
         </Canvas>
-        {/* Subtle readability scrim behind left-side hero typography */}
+        {/* Soft readability scrim behind left-side hero typography without muting the neon skyline */}
         <div
           className="pointer-events-none fixed inset-0"
           style={{
             width: '100vw',
             height: '100dvh',
             background:
-              'radial-gradient(ellipse 56% 78% at 18% 48%, rgba(6,12,22,0.68) 0%, rgba(7,14,26,0.34) 52%, transparent 82%)',
+              'radial-gradient(ellipse 46% 62% at 19% 50%, rgba(10,8,24,0.52) 0%, rgba(14,9,30,0.22) 56%, transparent 86%)',
           }}
         />
       </div>

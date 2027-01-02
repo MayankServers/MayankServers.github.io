@@ -266,20 +266,22 @@ function HoloSign({
   size = [3.4, 1.65],
   title,
   subtitle,
-  color = '#101c30',
-  accent = '#ff7a59',
-  secondary = '#67d5ff',
+  color = '#10142e',
+  accent = '#ff762e',
+  secondary = '#00e5ff',
+  variant = 'default',
   phase = 0,
   legDrop = 2.6,
   rearBrace = true,
+  haloTex,
 }) {
   const [w, h] = size
-  const frameT = 0.095
-  const frameD = 0.18
+  const frameT = 0.048
+  const frameD = 0.11
 
   const tex = useMemo(
-    () => createHoloSignTexture(title, subtitle, accent, secondary),
-    [title, subtitle, accent, secondary]
+    () => createHoloSignTexture(title, subtitle, accent, secondary, variant),
+    [title, subtitle, accent, secondary, variant]
   )
   useEffect(() => () => tex.dispose(), [tex])
 
@@ -288,7 +290,7 @@ function HoloSign({
       uTime: { value: 0 },
       uColor: { value: new THREE.Color(color) },
       uAccent: { value: new THREE.Color(accent) },
-      uOpacity: { value: 0.28 },
+      uOpacity: { value: 0.10 },
       uPhase: { value: phase },
     }),
     [color, accent, phase]
@@ -304,7 +306,8 @@ function HoloSign({
     [tex, accent, phase]
   )
 
-  const lampGlow = useMemo(() => new THREE.Color(accent).multiplyScalar(1.25), [accent])
+  const lampGlow = useMemo(() => new THREE.Color(accent).multiplyScalar(1.48), [accent])
+  const secondaryGlow = useMemo(() => new THREE.Color(secondary).multiplyScalar(1.44), [secondary])
 
   useFrame((state) => {
     const t = state.clock.elapsedTime
@@ -319,25 +322,43 @@ function HoloSign({
       {/* Recessed physical steel billboard cabinet */}
       <mesh position={[0, 0, -0.11]} castShadow receiveShadow>
         <boxGeometry args={[w + frameT * 1.4, h + frameT * 1.4, 0.12]} />
-        <meshStandardMaterial color="#161f2d" metalness={0.78} roughness={0.44} />
+        <meshStandardMaterial color="#161a2e" metalness={0.8} roughness={0.40} />
       </mesh>
 
       {/* Perimeter brushed-steel billboard frame */}
       <mesh position={[0, h / 2 + frameT / 2, -0.02]} castShadow>
         <boxGeometry args={[w + frameT * 2, frameT, frameD]} />
-        <meshStandardMaterial color="#2a3648" metalness={0.82} roughness={0.34} />
+        <meshStandardMaterial color="#2a314a" metalness={0.84} roughness={0.32} />
       </mesh>
       <mesh position={[0, -h / 2 - frameT / 2, -0.02]} castShadow>
         <boxGeometry args={[w + frameT * 2, frameT, frameD]} />
-        <meshStandardMaterial color="#2a3648" metalness={0.82} roughness={0.34} />
+        <meshStandardMaterial color="#2a314a" metalness={0.84} roughness={0.32} />
       </mesh>
       <mesh position={[-w / 2 - frameT / 2, 0, -0.02]} castShadow>
         <boxGeometry args={[frameT, h, frameD]} />
-        <meshStandardMaterial color="#2a3648" metalness={0.82} roughness={0.34} />
+        <meshStandardMaterial color="#2a314a" metalness={0.84} roughness={0.32} />
       </mesh>
       <mesh position={[w / 2 + frameT / 2, 0, -0.02]} castShadow>
         <boxGeometry args={[frameT, h, frameD]} />
-        <meshStandardMaterial color="#2a3648" metalness={0.82} roughness={0.34} />
+        <meshStandardMaterial color="#2a314a" metalness={0.84} roughness={0.32} />
+      </mesh>
+
+      {/* Glowing HDR neon perimeter tube rails around billboard face */}
+      <mesh position={[0, h / 2 + frameT * 0.15, 0.068]}>
+        <boxGeometry args={[w + 0.08, 0.028, 0.028]} />
+        <meshBasicMaterial color={lampGlow} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -h / 2 - frameT * 0.15, 0.068]}>
+        <boxGeometry args={[w + 0.08, 0.024, 0.024]} />
+        <meshBasicMaterial color={lampGlow} toneMapped={false} />
+      </mesh>
+      <mesh position={[-w / 2 - frameT * 0.15, 0, 0.068]}>
+        <boxGeometry args={[0.024, h + 0.08, 0.024]} />
+        <meshBasicMaterial color={lampGlow} toneMapped={false} />
+      </mesh>
+      <mesh position={[w / 2 + frameT * 0.15, 0, 0.068]}>
+        <boxGeometry args={[0.024, h + 0.08, 0.024]} />
+        <meshBasicMaterial color={lampGlow} toneMapped={false} />
       </mesh>
 
       {/* Machined corner gusset brackets */}
@@ -349,7 +370,7 @@ function HoloSign({
       ].map(([cx, cy], idx) => (
         <mesh key={idx} position={[cx, cy, 0.05]}>
           <boxGeometry args={[0.16, 0.16, 0.08]} />
-          <meshStandardMaterial color="#3c4b62" metalness={0.86} roughness={0.28} />
+          <meshStandardMaterial color="#3c4666" metalness={0.86} roughness={0.28} />
         </mesh>
       ))}
 
@@ -365,7 +386,7 @@ function HoloSign({
             <meshStandardMaterial color="#1b2433" metalness={0.8} roughness={0.36} />
           </mesh>
           <mesh position={[0, -0.045, 0.03]}>
-            <boxGeometry args={[0.2, 0.015, 0.05]} />
+            <boxGeometry args={[0.22, 0.018, 0.05]} />
             <meshBasicMaterial color={lampGlow} toneMapped={false} />
           </mesh>
         </group>
@@ -378,12 +399,10 @@ function HoloSign({
             <boxGeometry args={[0.11, legDrop, 0.11]} />
             <meshStandardMaterial color="#273345" metalness={0.82} roughness={0.38} />
           </mesh>
-          {/* Base flange plate */}
           <mesh position={[lx, -h / 2 - legDrop + 0.03, -0.08]} receiveShadow>
             <boxGeometry args={[0.28, 0.06, 0.28]} />
             <meshStandardMaterial color="#1d2736" metalness={0.8} roughness={0.44} />
           </mesh>
-          {/* Rear angled structural brace strut attaching to adjacent parapet/roof structure */}
           {rearBrace && (
             <mesh position={[lx, -h / 2 - legDrop * 0.42, -0.46]} rotation={[0.58, 0, 0]} castShadow>
               <boxGeometry args={[0.065, legDrop * 0.92, 0.065]} />
@@ -403,6 +422,21 @@ function HoloSign({
         <meshStandardMaterial color="#253143" metalness={0.78} roughness={0.4} />
       </mesh>
 
+      {/* Soft additive volumetric neon scattering halo behind billboard */}
+      {haloTex && (
+        <mesh position={[0, 0, -0.22]}>
+          <planeGeometry args={[w * 1.85, h * 1.9]} />
+          <meshBasicMaterial
+            map={haloTex}
+            color={accent}
+            transparent
+            opacity={variant === 'anime' ? 0.14 : 0.12}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+      )}
+
       {/* Holographic backing glow panel */}
       <mesh position={[0, 0, -0.015]}>
         <planeGeometry args={[w, h]} />
@@ -417,8 +451,8 @@ function HoloSign({
       </mesh>
 
       {/* Custom scanline + micro-flicker + chromatic edge holographic face */}
-      <mesh position={[0, 0, 0.025]}>
-        <planeGeometry args={[w * 0.96, h * 0.94]} />
+      <mesh position={[0, 0, 0.032]}>
+        <planeGeometry args={[w * 0.985, h * 0.97]} />
         <shaderMaterial
           vertexShader={hologramVertexShader}
           fragmentShader={hologramFaceFragmentShader}
@@ -431,6 +465,39 @@ function HoloSign({
   )
 }
 
+function SteamPlume({ position, color = '#d884d8', scale = 1, tex, speed = 0.24, count = 7 }) {
+  const refs = useRef([])
+  useFrame((state) => {
+    const t = state.clock.elapsedTime
+    for (let i = 0; i < count; i += 1) {
+      const m = refs.current[i]
+      if (!m) continue
+      const phase = ((t * speed) + i / count) % 1
+      m.position.y = phase * 2.2 * scale
+      m.position.x = Math.sin(phase * 4.5 + i * 1.7) * 0.28 * scale
+      const s = (0.55 + phase * 1.45) * scale
+      m.scale.set(s * 1.15, s, 1)
+      m.material.opacity = Math.sin(phase * Math.PI) * 0.44
+    }
+  })
+  return (
+    <group position={position}>
+      {Array.from({ length: count }, (_, i) => (
+        <mesh key={i} ref={(el) => { refs.current[i] = el }}>
+          <planeGeometry args={[1.4, 1.4]} />
+          <meshBasicMaterial
+            map={tex}
+            color={color}
+            transparent
+            opacity={0.18}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 export default function RooftopEnvironment({ quality = 'high', weather, lightningRef, onInspectVending }) {
   const concreteMaps = useMemo(() => createTarGravelMaps(), [])
   const rippleDistortTex = useMemo(() => createPuddleRippleNormalMap(), [])
@@ -439,18 +506,35 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
 
   const isHigh = quality === 'high'
 
-  // Restrained HDR emissive colors matched to selective UnrealBloomPass (threshold 0.98)
-  const kioskDoorHdr = useMemo(() => new THREE.Color('#ffd180').multiplyScalar(1.12), [])
-  const bulbHdr = useMemo(() => new THREE.Color('#ffe8bd').multiplyScalar(1.30), [])
-  const neonCoralBase = useMemo(() => new THREE.Color('#ff6e4d').multiplyScalar(1.26), [])
-  const neonCyanBase = useMemo(() => new THREE.Color('#54ccf5').multiplyScalar(1.22), [])
-  const beaconHdr = useMemo(() => new THREE.Color('#ff3e28').multiplyScalar(1.85), [])
-  const railStripHdr = useMemo(() => new THREE.Color('#ff885e').multiplyScalar(1.08), [])
+  // Vibrant HDR neon colors tuned for controlled UnrealBloomPass (threshold 0.95)
+  const kioskDoorHdr = useMemo(() => new THREE.Color('#ff8c3a').multiplyScalar(1.18), [])
+  const bulbHdr = useMemo(() => new THREE.Color('#ffe0a8').multiplyScalar(1.32), [])
+  const neonCoralBase = useMemo(() => new THREE.Color('#ff20c8').multiplyScalar(1.62), []) // Hot magenta (#FF20C8)
+  const neonCyanBase = useMemo(() => new THREE.Color('#00e5ff').multiplyScalar(1.58), [])  // Electric cyan (#00E5FF)
+  const beaconHdr = useMemo(() => new THREE.Color('#ff3e28').multiplyScalar(1.82), [])
+  const railStripCyanHdr = useMemo(() => new THREE.Color('#00e5ff').multiplyScalar(1.32), [])
+  const railStripMagHdr = useMemo(() => new THREE.Color('#ff20c8').multiplyScalar(1.32), [])
+
+  const haloTex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 128
+    const ctx = c.getContext('2d')
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+    g.addColorStop(0.0, 'rgba(255,255,255,0.92)')
+    g.addColorStop(0.38, 'rgba(255,255,255,0.36)')
+    g.addColorStop(1.0, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 128, 128)
+    const tex = new THREE.CanvasTexture(c)
+    tex.needsUpdate = true
+    return tex
+  }, [])
 
   const localCableGeo = useMemo(
     () =>
       buildCableGeo([
-        [[-8.4, 7.6, -5.8], [-4.2, 3.85, -10.0], 0.42],
+        [[-10.2, 7.6, -6.5], [-4.2, 3.85, -10.0], 0.42],
         [[-4.2, 3.85, -10.0], [4.6, 3.85, -10.0], 0.55],
         [[4.6, 3.85, -10.0], [10.4, 4.9, -8.4], 0.36],
       ]),
@@ -514,7 +598,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
   const rippleUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uIntensity: { value: 0.28 },
+      uIntensity: { value: 0.34 },
       uStorm: { value: 0 },
       uDrizzle: { value: 0 },
       uLightning: { value: 0 },
@@ -542,9 +626,9 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
     c.height = 128
     const ctx = c.getContext('2d')
     const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62)
-    g.addColorStop(0, 'rgba(4,6,12,0.88)')
-    g.addColorStop(0.55, 'rgba(5,7,14,0.42)')
-    g.addColorStop(1, 'rgba(5,7,14,0)')
+    g.addColorStop(0, 'rgba(4,4,12,0.88)')
+    g.addColorStop(0.55, 'rgba(5,5,14,0.42)')
+    g.addColorStop(1, 'rgba(5,5,14,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, 128, 128)
     const tex = new THREE.CanvasTexture(c)
@@ -559,10 +643,11 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
       disposeMapSet(wallMaps)
       disposeMapSet(metalMaps)
       contactTex.dispose()
+      haloTex.dispose()
     }
-  }, [concreteMaps, rippleDistortTex, wallMaps, metalMaps, contactTex])
+  }, [concreteMaps, rippleDistortTex, wallMaps, metalMaps, contactTex, haloTex])
 
-  const targetRipple = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.72 : 0.28
+  const targetRipple = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.72 : 0.34
   windRef.current = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.45 : 0.22
 
   useFrame((state) => {
@@ -578,7 +663,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
     rippleDistortTex.offset.set(t * drift, t * drift * 0.63)
 
     if (beaconRef.current) {
-      beaconRef.current.intensity = 0.5 + Math.pow(Math.max(0, Math.sin(t * 1.45)), 3) * 2.1
+      beaconRef.current.intensity = 0.6 + Math.pow(Math.max(0, Math.sin(t * 1.45)), 3) * 2.4
     }
     if (dishRef.current) {
       dishRef.current.rotation.y = 0.7 + Math.sin(t * 0.28) * 0.55
@@ -588,70 +673,70 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
     const cycle = t % 9.5
     let flick = 1.0
     if (cycle > 8.15 && cycle < 8.42) {
-      flick = 0.62 + 0.38 * Math.abs(Math.sin(t * 68.0))
+      flick = 0.72 + 0.28 * Math.abs(Math.sin(t * 68.0))
     } else if (cycle > 3.6 && cycle < 3.69) {
-      flick = 0.78
+      flick = 0.84
     } else {
       flick = 0.96 + 0.04 * Math.sin(t * 2.3)
     }
 
     if (vendLightRef.current) {
-      vendLightRef.current.intensity = 5.4 * flick
+      vendLightRef.current.intensity = 4.6 * flick
     }
     if (vendStripLeftRef.current) {
-      vendStripLeftRef.current.color.copy(neonCoralBase).multiplyScalar(flick)
+      vendStripLeftRef.current.color.copy(neonCyanBase).multiplyScalar(0.95 + 0.05 * Math.sin(t * 1.9))
     }
     if (vendStripRightRef.current) {
-      vendStripRightRef.current.color.copy(neonCyanBase).multiplyScalar(0.94 + 0.06 * Math.sin(t * 1.9))
+      vendStripRightRef.current.color.copy(neonCoralBase).multiplyScalar(flick)
     }
     if (vendScreenMatRef.current) {
-      vendScreenMatRef.current.emissiveIntensity = 0.62 * (0.94 + 0.06 * flick)
+      vendScreenMatRef.current.emissiveIntensity = 0.88 * (0.94 + 0.06 * flick)
     }
   })
 
   return (
     <group>
-      {/* Layer 1: Non-repeating matte weathered industrial rooftop PBR deck (ZERO mirror sheen on dry zones) */}
+      {/* Layer 1: Rain-slicked industrial rooftop PBR deck with varied wet/damp/rough concrete */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -2]} receiveShadow>
         <planeGeometry args={[46, 26]} />
         <meshStandardMaterial
           map={concreteMaps.map}
           normalMap={concreteMaps.normalMap}
-          normalScale={[1.35, 1.35]}
+          normalScale={[2.2, 2.2]}
           roughnessMap={concreteMaps.roughnessMap}
           aoMap={concreteMaps.aoMap}
-          aoMapIntensity={1.0}
-          roughness={1.0}
-          metalness={0.07}
+          aoMapIntensity={0.85}
+          roughness={0.95}
+          metalness={0.14}
           envMapIntensity={0.68}
         />
       </mesh>
 
-      {/* Layer 2 (High tier only): REAL planar scene reflections STRICTLY inside the 7 irregular rain puddles */}
+      {/* Layer 2 (High tier only): Crisp, rain-rippled planar scene reflections inside broken-up puddles */}
       {isHigh && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -2]}>
           <planeGeometry args={[46, 26]} />
           <MeshReflectorMaterial
             key="puddle-refl-high"
-            resolution={384}
-            blur={[110, 36]}
-            mixBlur={0.34}
-            mixStrength={2.25}
-            mixContrast={1.08}
-            mirror={0.78}
-            depthScale={0.06}
+            resolution={512}
+            blur={[4, 18]}
+            mixBlur={0.14}
+            mixStrength={1.25}
+            mixContrast={1.28}
+            mirror={0.84}
+            depthScale={0.05}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.5}
-            color="#1d283b"
+            color="#101326"
             alphaMap={concreteMaps.puddleMask}
             distortionMap={rippleDistortTex}
-            distortion={weather === 'storm' ? 0.54 : weather === 'drizzle' ? 0.30 : 0.14}
+            distortion={weather === 'storm' ? 0.40 : weather === 'drizzle' ? 0.28 : 0.22}
             normalMap={rippleDistortTex}
-            normalScale={[0.06, 0.06]}
+            normalScale={[0.08, 0.03]}
             roughness={0.05}
             metalness={0.14}
             transparent
-            opacity={0.82}
+            opacity={0.68}
             depthWrite={false}
           />
         </mesh>
@@ -828,9 +913,14 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         </group>
       ))}
 
-      {/* Motivated industrial gooseneck streetlamps casting warm & cool pools onto wet rooftop */}
-      <StreetLamp position={[-4.2, 0.72, -10.0]} color="#ffd180" intensity={8.5} />
-      <StreetLamp position={[4.6, 0.72, -10.0]} color="#67d5ff" intensity={6.8} />
+      {/* Motivated industrial gooseneck streetlamps casting electric blue & cyan pools onto wet rooftop */}
+      <StreetLamp position={[-4.2, 0.72, -10.0]} color="#1677ff" intensity={9.0} />
+      <StreetLamp position={[4.6, 0.72, -10.0]} color="#00e5ff" intensity={8.5} />
+
+      {/* Far-left hot magenta neon spill light simulating 新德里 2099 sign illuminating kiosk, parapet & puddles */}
+      <pointLight position={[-6.8, 3.6, -5.2]} color="#ff20c8" intensity={11.5} distance={12.0} decay={2} />
+      {/* Far-right violet-magenta rim light grazing the industrial water tank */}
+      <pointLight position={[12.4, 3.8, -6.4]} color="#b535f6" intensity={9.5} distance={11.0} decay={2} />
 
       {/* Rooftop access kiosk */}
       <group position={[-7.8, 0, -5.2]}>
@@ -842,7 +932,7 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
             normalScale={[0.75, 0.75]}
             roughnessMap={wallMaps.roughnessMap}
             roughness={1.0}
-            metalness={0.2}
+            metalness={0.22}
           />
         </mesh>
         <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
@@ -863,8 +953,8 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
             <meshBasicMaterial color={bulbHdr} toneMapped={false} />
           </mesh>
         ))}
-        {/* Roof-mounted fixed parabolic satellite dish */}
-        <SatelliteDish position={[1.35, 3.72, 1.15]} rotation={[0, 0.55, 0]} scale={0.95} />
+        {/* Roof-mounted fixed parabolic satellite dish tucked behind kiosk edge to keep 新德里 2099 clean */}
+        <SatelliteDish position={[0.4, 3.72, -1.25]} rotation={[0, 0.72, 0]} scale={0.62} />
         {/* Front-right maintenance ladder climbing to kiosk roof */}
         <MaintenanceLadder position={[1.35, 0, 2.18]} height={3.72} />
         {/* Authorized Personnel warning sign near doorway */}
@@ -874,9 +964,9 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
           size={[0.64, 0.4]}
           title="CAUTION"
           subtitle="ROOF ACCESS ONLY"
-          accent="#f2b138"
+          accent="#ff762e"
         />
-        <pointLight position={[3.05, 1.85, 0.3]} color="#ffd180" intensity={12} distance={11} decay={2} />
+        <pointLight position={[3.05, 1.85, 0.3]} color="#ff762e" intensity={9.5} distance={11.0} decay={2} />
       </group>
 
       {/* Detailed 3D interactive Neo Delhi 2099 vending machine (real cans, bottles, cartons, glass, controls, NFC terminal) */}
@@ -893,11 +983,14 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         neonCyanBase={neonCyanBase}
       />
 
-      {/* Textured AC condenser units */}
+      {/* Textured AC condenser units + realistic cool/warm sunset bounce lighting */}
       <AcUnit position={[-5.2, 0, -2.5]} rotation={[0, 0.15, 0]} metalMaps={metalMaps} />
       <AcUnit position={[-3.6, 0, -2.8]} rotation={[0, 0.05, 0]} metalMaps={metalMaps} />
       <AcUnit position={[4.6, 0, -3.1]} rotation={[0, -0.25, 0]} metalMaps={metalMaps} />
       <AcUnit position={[5.6, 0, -8.8]} rotation={[0, -0.05, 0]} metalMaps={metalMaps} />
+      <pointLight position={[-4.4, 1.5, -1.2]} color="#d868c8" intensity={2.4} distance={5.8} decay={2} />
+      <pointLight position={[4.2, 1.2, -1.9]} color="#9fbcd8" intensity={3.2} distance={5.8} decay={2} />
+      <pointLight position={[4.5, 1.9, -2.6]} color="#ff9955" intensity={2.2} distance={4.2} decay={2} />
 
       {/* Heavy exhaust duct with flanged pipe-saddle clamps & galvanized rigid conduit */}
       <group>
@@ -927,61 +1020,72 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         size={[0.72, 0.42]}
         title="EDGE HAZARD"
         subtitle="KEEP CLEAR"
-        accent="#e88a32"
+        accent="#ff762e"
       />
       <WarningSign
         position={[8.4, 1.32, -10.68]}
         size={[0.68, 0.40]}
         title="RESTRICTED"
         subtitle="UTILITY ZONE"
-        accent="#f2b138"
+        accent="#ff20c8"
       />
 
       {/* Tapered 4-leg lattice broadcast antenna tower + scanning parabolic satellite dish + beacon */}
-      <CommTower position={[-8.4, 3.5, -5.8]} dishRef={dishRef} beaconRef={beaconRef} beaconHdr={beaconHdr} />
+      <CommTower position={[-10.2, 3.5, -6.5]} dishRef={dishRef} beaconRef={beaconRef} beaconHdr={beaconHdr} />
 
       {/* Detailed industrial elevated water tank (concrete footings, X-bracing w/ turnbuckles, caged ladder, catwalk railing, gate valve) */}
-      <IndustrialWaterTank position={[10.4, 0, -8.4]} metalMaps={metalMaps} />
+      <IndustrialWaterTank position={[9.8, 0, -7.8]} scale={1.08} metalMaps={metalMaps} />
+
+      {/* Atmospheric rising steam plumes (pink-lavender left of vending + low bottom-right vent) */}
+      <SteamPlume position={[6.35, 0.35, -4.6]} color="#d890d8" scale={1.15} tex={haloTex} speed={0.22} count={8} />
+      <SteamPlume position={[9.0, 0.08, -2.7]} color="#ebd4fa" scale={0.85} tex={haloTex} speed={0.28} count={7} />
 
       {/* Overhead foreground catenary utility cables */}
       <mesh geometry={localCableGeo}>
         <meshBasicMaterial color="#0b1018" />
       </mesh>
 
-      {/* Fluttering Shinkai dusk rooftop pennants */}
-      <RooftopBanner position={[-9.5, 0.72, -10.4]} colorA="#ff7a59" colorB="#ffd180" windRef={windRef} phase={0} />
-      <RooftopBanner position={[2.2, 0.72, -10.4]} colorA="#67d5ff" colorB="#2b4570" windRef={windRef} phase={1.7} />
-      <RooftopBanner position={[9.1, 0.72, -10.4]} colorA="#ffd180" colorB="#ff7a59" windRef={windRef} phase={3.1} />
-
-      {/* Physical 3D holographic rooftop billboards with steel framing, struts & scanline shader */}
+      {/* Physical 3D holographic rooftop billboards with sleek steel framing, neon tube trims, halos & scanline shader */}
       <HoloSign
-        position={[1.9, 3.72, -9.85]}
-        rotation={[0, -0.14, 0]}
-        size={[2.95, 1.45]}
+        position={[1.55, 3.05, -9.85]}
+        rotation={[0, -0.08, 0]}
+        size={[3.0, 1.50]}
         title="DEV.LAB"
-        subtitle="PYTHON · JS · EDGE"
-        accent="#ff7a59"
-        secondary="#ffd180"
+        subtitle="PYTHON · JS · C++"
+        color="#0c0d14"
+        accent="#ff762e"
+        secondary="#ffb86c"
+        variant="devlab"
         phase={0.4}
-        legDrop={3.05}
+        legDrop={2.38}
+        haloTex={haloTex}
       />
+      <pointLight position={[1.55, 2.75, -8.25]} color="#ff762e" intensity={10.5} distance={11.0} decay={2} />
+
       <HoloSign
-        position={[6.2, 3.05, -9.25]}
-        rotation={[0, -0.28, 0]}
-        size={[3.5, 1.72]}
+        position={[5.55, 2.85, -9.25]}
+        rotation={[0, -0.22, 0]}
+        size={[3.6, 1.80]}
         title="ANIME 129+"
         subtitle="ROOFTOP CINEMA"
-        accent="#67d5ff"
-        secondary="#ff7a59"
+        color="#041c3d"
+        accent="#00e5ff"
+        secondary="#ff20c8"
+        variant="anime"
         phase={2.9}
-        legDrop={2.25}
+        legDrop={2.15}
+        haloTex={haloTex}
       />
-      <pointLight position={[5.6, 2.7, -8.1]} color="#67d5ff" intensity={4.8} distance={8.5} decay={2} />
+      <pointLight position={[5.35, 2.55, -7.8]} color="#00e5ff" intensity={11.5} distance={11.0} decay={2} />
 
-      {/* Thin HDR glowing rail strip lighting along rooftop curb */}
-      <mesh position={[0, 0.78, -10.5]}>
-        <boxGeometry args={[24, 0.035, 0.035]} />
-        <meshBasicMaterial color={railStripHdr} toneMapped={false} />
+      {/* HDR neon rail strips along rooftop curb (magenta left -> cyan center/right) */}
+      <mesh position={[-6.5, 0.78, -10.5]}>
+        <boxGeometry args={[12, 0.04, 0.04]} />
+        <meshBasicMaterial color={railStripMagHdr} toneMapped={false} />
+      </mesh>
+      <mesh position={[5.5, 0.78, -10.5]}>
+        <boxGeometry args={[13, 0.04, 0.04]} />
+        <meshBasicMaterial color={railStripCyanHdr} toneMapped={false} />
       </mesh>
     </group>
   )

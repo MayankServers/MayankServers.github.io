@@ -1,4 +1,9 @@
 import * as THREE from 'three'
+import animeBillboardArtUrl from '../../assets/anime-billboard-art.jpg'
+import cyberBackdropUrl from '../../assets/cyber-backdrop.jpg'
+import neoTowerAdUrl from '../../assets/neo-tower-ad.jpg'
+
+export { cyberBackdropUrl, neoTowerAdUrl }
 
 // Lightweight deterministic PRNG so every surface looks handcrafted and repeatable.
 function makeRng(seed) {
@@ -106,14 +111,14 @@ export function createRooftopConcreteMaps() {
   const actx = aoC.getContext('2d')
   const mctx = maskC.getContext('2d')
 
-  // Matte weathered slate-concrete base (roughness ~0.90 — zero mirror sheen on dry roof)
-  cctx.fillStyle = '#2d333f'
+  // Rich weathered wet charcoal-asphalt base (varied damp roughness ~0.26..0.64)
+  cctx.fillStyle = '#202232'
   cctx.fillRect(0, 0, W, H)
   bctx.fillStyle = 'rgb(128,128,128)'
   bctx.fillRect(0, 0, W, H)
-  rctx.fillStyle = 'rgb(230,230,230)'
+  rctx.fillStyle = 'rgb(124,124,124)'
   rctx.fillRect(0, 0, W, H)
-  actx.fillStyle = 'rgb(245,245,245)'
+  actx.fillStyle = 'rgb(240,240,240)'
   actx.fillRect(0, 0, W, H)
   mctx.fillStyle = '#000000'
   mctx.fillRect(0, 0, W, H)
@@ -123,23 +128,24 @@ export function createRooftopConcreteMaps() {
   const slabH = 74
   for (let sy = 0; sy < H; sy += slabH) {
     for (let sx = 0; sx < W; sx += slabW) {
-      const tone = Math.floor((rand() - 0.5) * 18)
-      const warm = Math.floor((rand() - 0.5) * 6)
-      cctx.fillStyle = `rgba(${46 + tone + warm},${50 + tone},${60 + tone - warm},0.55)`
+      const tone = Math.floor((rand() - 0.5) * 20)
+      const warm = Math.floor((rand() - 0.5) * 8)
+      cctx.fillStyle = `rgba(${38 + tone + warm},${40 + tone},${54 + tone - warm},0.72)`
       cctx.fillRect(sx, sy, slabW - 2, slabH - 2)
 
-      const rv = 216 + Math.floor(rand() * 28) // 0.85..0.96 matte concrete roughness
+      // Varied dampness per concrete slab (0.28..0.64 roughness — authentic wet vs drier concrete slabs!)
+      const rv = 72 + Math.floor(rand() * 92)
       rctx.fillStyle = `rgb(${rv},${rv},${rv})`
       rctx.fillRect(sx, sy, slabW - 2, slabH - 2)
 
       // Recessed dark concrete expansion joint + AO crease
-      cctx.fillStyle = 'rgba(10,12,17,0.82)'
+      cctx.fillStyle = 'rgba(7,8,14,0.88)'
       cctx.fillRect(sx + slabW - 2, sy, 2, slabH)
       cctx.fillRect(sx, sy + slabH - 2, slabW, 2)
-      bctx.fillStyle = 'rgb(62,62,62)'
+      bctx.fillStyle = 'rgb(58,58,58)'
       bctx.fillRect(sx + slabW - 2, sy, 2.5, slabH)
       bctx.fillRect(sx, sy + slabH - 2, slabW, 2.5)
-      actx.fillStyle = 'rgb(142,142,142)'
+      actx.fillStyle = 'rgb(138,138,138)'
       actx.fillRect(sx + slabW - 3, sy, 4, slabH)
       actx.fillRect(sx, sy + slabH - 3, slabW, 4)
     }
@@ -151,23 +157,23 @@ export function createRooftopConcreteMaps() {
     const sh = 58
     const xStart = sIdx % 2 === 0 ? 90 : 160
     const xWidth = 740
-    cctx.fillStyle = 'rgba(20,23,30,0.46)'
+    cctx.fillStyle = 'rgba(15,17,26,0.48)'
     cctx.fillRect(xStart, sy, xWidth, sh)
-    rctx.fillStyle = 'rgba(206,206,206,0.55)'
+    rctx.fillStyle = 'rgba(138,138,138,0.48)'
     rctx.fillRect(xStart, sy, xWidth, sh)
 
-    // Mopped black bitumen lap seam (slightly lower roughness ~0.46, raised height)
-    cctx.fillStyle = 'rgba(8,10,14,0.9)'
+    // Mopped wet black bitumen lap seam (glossy ~0.22 roughness, raised height)
+    cctx.fillStyle = 'rgba(6,7,12,0.92)'
     cctx.fillRect(xStart, sy + sh - 3, xWidth, 4)
     bctx.fillStyle = 'rgb(166,166,166)'
     bctx.fillRect(xStart, sy + sh - 2, xWidth, 3)
-    rctx.fillStyle = 'rgb(118,118,118)'
+    rctx.fillStyle = 'rgb(56,56,56)'
     rctx.fillRect(xStart, sy + sh - 2, xWidth, 3)
-    actx.fillStyle = 'rgb(165,165,165)'
+    actx.fillStyle = 'rgb(160,160,160)'
     actx.fillRect(xStart, sy + sh - 3, xWidth, 5)
   })
 
-  // 3. Broad organic asphalt weathering, soot, and dirt accumulation patches
+  // 3. Broad organic asphalt weathering, soot, and damp sheen variation patches
   for (let i = 0; i < 84; i += 1) {
     const x = rand() * W
     const y = rand() * H
@@ -177,8 +183,8 @@ export function createRooftopConcreteMaps() {
     cg.addColorStop(
       0,
       isDirt
-        ? `rgba(${18 + Math.floor(rand() * 10)},${18 + Math.floor(rand() * 8)},${20 + Math.floor(rand() * 8)},0.38)`
-        : 'rgba(68,74,86,0.22)'
+        ? `rgba(${14 + Math.floor(rand() * 10)},${14 + Math.floor(rand() * 8)},${20 + Math.floor(rand() * 10)},0.44)`
+        : 'rgba(56,58,76,0.24)'
     )
     cg.addColorStop(1, 'rgba(0,0,0,0)')
     cctx.fillStyle = cg
@@ -187,8 +193,8 @@ export function createRooftopConcreteMaps() {
     cctx.fill()
 
     const rg = rctx.createRadialGradient(x, y, 4, x, y, rad)
-    rg.addColorStop(0, isDirt ? 'rgba(244,244,244,0.45)' : 'rgba(195,195,195,0.28)')
-    rg.addColorStop(1, 'rgba(230,230,230,0)')
+    rg.addColorStop(0, isDirt ? 'rgba(178,178,178,0.42)' : 'rgba(42,42,42,0.48)')
+    rg.addColorStop(1, 'rgba(112,112,112,0)')
     rctx.fillStyle = rg
     rctx.beginPath()
     rctx.arc(x, y, rad, 0, Math.PI * 2)
@@ -196,8 +202,8 @@ export function createRooftopConcreteMaps() {
 
     if (isDirt) {
       const ag = actx.createRadialGradient(x, y, 5, x, y, rad * 0.85)
-      ag.addColorStop(0, 'rgba(170,170,170,0.34)')
-      ag.addColorStop(1, 'rgba(245,245,245,0)')
+      ag.addColorStop(0, 'rgba(165,165,165,0.34)')
+      ag.addColorStop(1, 'rgba(240,240,240,0)')
       actx.fillStyle = ag
       actx.beginPath()
       actx.arc(x, y, rad * 0.85, 0, Math.PI * 2)
@@ -233,23 +239,23 @@ export function createRooftopConcreteMaps() {
       ctx.closePath()
     }
     trace(cctx)
-    cctx.fillStyle = 'rgba(18,21,28,0.68)'
+    cctx.fillStyle = 'rgba(13,15,24,0.72)'
     cctx.fill()
-    cctx.strokeStyle = 'rgba(8,10,14,0.85)'
+    cctx.strokeStyle = 'rgba(6,7,12,0.88)'
     cctx.lineWidth = 2.0
     cctx.stroke()
 
     trace(rctx)
-    rctx.fillStyle = 'rgb(208,208,208)'
+    rctx.fillStyle = 'rgb(142,142,142)' // slightly rougher wet cold-patch asphalt
     rctx.fill()
-    rctx.strokeStyle = 'rgb(112,112,112)'
+    rctx.strokeStyle = 'rgb(52,52,52)'
     rctx.lineWidth = 2.5
     rctx.stroke()
 
     trace(bctx)
-    bctx.fillStyle = 'rgb(142,142,142)'
+    bctx.fillStyle = 'rgb(146,146,146)'
     bctx.fill()
-    bctx.strokeStyle = 'rgb(172,172,172)'
+    bctx.strokeStyle = 'rgb(176,176,176)'
     bctx.lineWidth = 2.5
     bctx.stroke()
   })
@@ -262,16 +268,16 @@ export function createRooftopConcreteMaps() {
     const y2 = wzToPy(wz2)
     const zw = x2 - x1
     const zh = y2 - y1
-    cctx.fillStyle = 'rgba(34,36,42,0.5)'
+    cctx.fillStyle = 'rgba(26,27,36,0.56)'
     cctx.fillRect(x1, y1, zw, zh)
-    rctx.fillStyle = 'rgb(246,246,246)' // ultra-matte gravel!
+    rctx.fillStyle = 'rgb(208,208,208)' // rougher damp gravel border
     rctx.fillRect(x1, y1, zw, zh)
     for (let i = 0; i < density; i += 1) {
       const gx = x1 + rand() * zw
       const gy = y1 + rand() * zh
       const gr = 1.0 + rand() * 1.8
-      const shade = 40 + Math.floor(rand() * 44)
-      cctx.fillStyle = `rgb(${shade + 2},${shade},${shade + 4})`
+      const shade = 34 + Math.floor(rand() * 44)
+      cctx.fillStyle = `rgb(${shade + 2},${shade},${shade + 8})`
       cctx.fillRect(gx, gy, gr, gr * (0.7 + rand() * 0.5))
       const bv = 138 + Math.floor(rand() * 92)
       bctx.fillStyle = `rgb(${bv},${bv},${bv})`
@@ -281,24 +287,24 @@ export function createRooftopConcreteMaps() {
       actx.fillRect(gx + 0.5, gy + 0.5, gr, gr)
     }
   }
-  drawGravelZone(-16, -10.8, 16, -9.15, 2800) // deep ballast bed along back parapet wall
-  drawGravelZone(-11, -9.1, -6.4, -7.2, 900)   // around kiosk rear flank
-  drawGravelZone(7.8, -9.2, 12.6, -6.6, 1100)  // around water tank stilts
+  drawGravelZone(-16, -10.8, 16, -9.15, 2800)
+  drawGravelZone(-11, -9.1, -6.4, -7.2, 900)
+  drawGravelZone(7.8, -9.2, 12.6, -6.6, 1100)
 
   // 6. Fine mineral concrete aggregate noise across entire deck (tactile real micro-bump)
   for (let i = 0; i < 16000; i += 1) {
     const x = rand() * W
     const y = rand() * H
     const s = 1 + rand() * 1.6
-    const delta = Math.floor((rand() - 0.5) * 22)
-    cctx.fillStyle = `rgba(${46 + delta},${50 + delta},${60 + delta},0.46)`
+    const delta = Math.floor((rand() - 0.5) * 24)
+    cctx.fillStyle = `rgba(${34 + delta},${36 + delta},${48 + delta},0.46)`
     cctx.fillRect(x, y, s, s)
-    const bv = Math.max(82, Math.min(182, 128 + delta * 2.4))
+    const bv = Math.max(78, Math.min(186, 128 + delta * 2.5))
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`
     bctx.fillRect(x, y, s, s)
   }
 
-  // 7. Embedded weathered steel maintenance panel plates flush on deck (before cracks/stains)
+  // 7. Embedded weathered steel maintenance panel plates flush on deck
   const metalPanels = [
     [-2.9, -1.9, 1.55, 1.15],
     [1.6, -6.2, 1.45, 1.05],
@@ -309,24 +315,24 @@ export function createRooftopConcreteMaps() {
     const py = wzToPy(wz - md * 0.5)
     const wpx = (mw / DECK_W) * W
     const hpx = (md / DECK_D) * H
-    cctx.fillStyle = '#384152'
+    cctx.fillStyle = '#2d3548'
     cctx.fillRect(px, py, wpx, hpx)
-    cctx.strokeStyle = 'rgba(84,48,32,0.72)' // oxidized rust frame edge
+    cctx.strokeStyle = 'rgba(84,48,32,0.72)'
     cctx.lineWidth = 2.5
     cctx.strokeRect(px, py, wpx, hpx)
-    rctx.fillStyle = 'rgb(122,122,122)' // brushed steel roughness ~0.48
+    rctx.fillStyle = 'rgb(76,76,76)' // wet brushed steel roughness ~0.30
     rctx.fillRect(px, py, wpx, hpx)
     bctx.fillStyle = 'rgb(154,154,154)'
     bctx.fillRect(px, py, wpx, hpx)
-    actx.strokeStyle = 'rgb(125,125,125)'
+    actx.strokeStyle = 'rgb(120,120,120)'
     actx.lineWidth = 3
     actx.strokeRect(px, py, wpx, hpx)
   })
 
-  // 8. Branching stress cracks with recessed normal & crumbled lip highlights
-  for (let i = 0; i < 32; i += 1) {
-    let cx = 140 + rand() * (W - 280)
-    let cy = 88 + rand() * (H - 170)
+  // 8. Branching stress cracks with recessed normal & wet dark seams
+  for (let i = 0; i < 36; i += 1) {
+    let cx = 120 + rand() * (W - 240)
+    let cy = 82 + rand() * (H - 160)
     cctx.beginPath()
     bctx.beginPath()
     rctx.beginPath()
@@ -336,32 +342,32 @@ export function createRooftopConcreteMaps() {
     rctx.moveTo(cx, cy)
     actx.moveTo(cx, cy)
     for (let s = 0; s < 9; s += 1) {
-      cx += (rand() - 0.5) * 38
-      cy += (rand() - 0.5) * 28
+      cx += (rand() - 0.5) * 40
+      cy += (rand() - 0.5) * 30
       cctx.lineTo(cx, cy)
       bctx.lineTo(cx, cy)
       rctx.lineTo(cx, cy)
       actx.lineTo(cx, cy)
     }
-    cctx.strokeStyle = 'rgba(8,10,14,0.84)'
-    cctx.lineWidth = 1.2 + rand() * 1.0
+    cctx.strokeStyle = 'rgba(5,6,12,0.88)'
+    cctx.lineWidth = 1.2 + rand() * 1.1
     cctx.stroke()
-    bctx.strokeStyle = 'rgb(44,44,44)'
-    bctx.lineWidth = 1.8
+    bctx.strokeStyle = 'rgb(40,40,40)'
+    bctx.lineWidth = 2.0
     bctx.stroke()
-    rctx.strokeStyle = 'rgb(112,112,112)'
-    rctx.lineWidth = 1.6
+    rctx.strokeStyle = 'rgb(28,28,28)' // water collects inside cracks
+    rctx.lineWidth = 2.0
     rctx.stroke()
-    actx.strokeStyle = 'rgb(118,118,118)'
+    actx.strokeStyle = 'rgb(112,112,112)'
     actx.lineWidth = 2.4
     actx.stroke()
   }
 
   // 9. Dark damp water-flow stains pulling visually into drainage channel locations
   ;[
-    [1.6, -3.42, 2.6, 1.3],
-    [5.6, -5.2, 2.2, 1.15],
-    [-1.5, -7.85, 2.4, 1.15],
+    [1.6, -3.42, 3.1, 1.5],
+    [5.6, -5.2, 2.7, 1.35],
+    [-1.5, -7.85, 2.8, 1.3],
   ].forEach(([wx, wz, rxM, rzM]) => {
     const cx = wxToPx(wx)
     const cy = wzToPy(wz)
@@ -371,9 +377,9 @@ export function createRooftopConcreteMaps() {
     cctx.translate(cx, cy)
     cctx.scale(1, ry / rx)
     const cg = cctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx)
-    cg.addColorStop(0, 'rgba(10,13,18,0.68)')
-    cg.addColorStop(0.65, 'rgba(14,18,24,0.32)')
-    cg.addColorStop(1, 'rgba(14,18,24,0)')
+    cg.addColorStop(0, 'rgba(8,9,16,0.72)')
+    cg.addColorStop(0.65, 'rgba(11,13,22,0.34)')
+    cg.addColorStop(1, 'rgba(11,13,22,0)')
     cctx.fillStyle = cg
     cctx.beginPath()
     cctx.arc(0, 0, rx, 0, Math.PI * 2)
@@ -384,8 +390,8 @@ export function createRooftopConcreteMaps() {
     rctx.translate(cx, cy)
     rctx.scale(1, ry / rx)
     const rg = rctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx)
-    rg.addColorStop(0, 'rgba(105,105,105,0.65)')
-    rg.addColorStop(1, 'rgba(230,230,230,0)')
+    rg.addColorStop(0, 'rgba(32,32,32,0.80)')
+    rg.addColorStop(1, 'rgba(112,112,112,0)')
     rctx.fillStyle = rg
     rctx.beginPath()
     rctx.arc(0, 0, rx, 0, Math.PI * 2)
@@ -396,20 +402,20 @@ export function createRooftopConcreteMaps() {
   // 10. Strong edge dirt & ambient occlusion along back parapet base (Z = -10.8)
   const parapetPy = wzToPy(-10.8)
   const pAo = actx.createLinearGradient(0, parapetPy - 4, 0, parapetPy + 42)
-  pAo.addColorStop(0, 'rgb(76,76,76)')
-  pAo.addColorStop(0.45, 'rgb(155,155,155)')
-  pAo.addColorStop(1, 'rgb(245,245,245)')
+  pAo.addColorStop(0, 'rgb(74,74,74)')
+  pAo.addColorStop(0.45, 'rgb(150,150,150)')
+  pAo.addColorStop(1, 'rgb(240,240,240)')
   actx.fillStyle = pAo
   actx.fillRect(0, Math.max(0, parapetPy - 4), W, 46)
   const pDirt = cctx.createLinearGradient(0, parapetPy - 4, 0, parapetPy + 38)
-  pDirt.addColorStop(0, 'rgba(10,12,16,0.72)')
-  pDirt.addColorStop(1, 'rgba(10,12,16,0)')
+  pDirt.addColorStop(0, 'rgba(7,8,14,0.78)')
+  pDirt.addColorStop(1, 'rgba(7,8,14,0)')
   cctx.fillStyle = pDirt
   cctx.fillRect(0, Math.max(0, parapetPy - 4), W, 42)
 
-  // 11. 7 right-sized, fractal-contoured irregular rain puddles (~15% visible coverage!)
-  // Exported BOTH into roughnessMap (0.04 water / 0.42 damp rim / 0.90 dry) AND crisp puddleMask!
-  const drawIrregularPuddle = (wx, wz, rxMeters, rzMeters, rot, seed) => {
+  // 11. Large rain-slicked fractal-contoured puddles covering ~58% of the foreground & prop zones!
+  // Mirror-smooth inside puddles (0.03 roughness), glossy damp halo (0.20), rougher wet concrete edges (0.45..0.68).
+  const drawIrregularPuddle = (wx, wz, rxMeters, rzMeters, rot, seed, opacity = 1.0) => {
     const cx = wxToPx(wx)
     const cy = wzToPy(wz)
     const rx = (rxMeters / DECK_W) * W
@@ -421,12 +427,12 @@ export function createRooftopConcreteMaps() {
       ctx.rotate(rot)
       ctx.scale(scale, (ry / rx) * scale)
       ctx.beginPath()
-      const pts = 40
+      const pts = 48
       for (let i = 0; i <= pts; i += 1) {
         const ang = (i / pts) * Math.PI * 2
         const wobble =
           1.0 +
-          0.19 * Math.sin(ang * 2 + seed) +
+          0.18 * Math.sin(ang * 2 + seed) +
           0.14 * Math.cos(ang * 3 - seed * 1.4) +
           0.09 * Math.sin(ang * 5 + seed * 2.1) +
           0.05 * Math.cos(ang * 7 - seed * 0.7)
@@ -439,54 +445,78 @@ export function createRooftopConcreteMaps() {
       ctx.restore()
     }
 
-    // Wet darkened concrete base & capillary damp halo (outside puddle edge)
-    traceFractalBlob(cctx, 1.30)
-    cctx.fillStyle = 'rgba(9,12,18,0.44)'
+    // Wet darkened concrete capillary halo & standing rainwater depth
+    traceFractalBlob(cctx, 1.24)
+    cctx.fillStyle = 'rgba(7,8,16,0.46)'
     cctx.fill()
     traceFractalBlob(cctx, 1.02)
-    cctx.fillStyle = 'rgba(7,10,16,0.58)'
+    cctx.fillStyle = 'rgba(5,6,14,0.62)'
     cctx.fill()
 
-    // Damp rim roughness (0.38..0.52) transitioning smoothly into dry matte concrete (0.90)
-    traceFractalBlob(rctx, 1.32)
-    rctx.fillStyle = 'rgba(116,116,116,0.78)'
+    // Smooth damp rim (0.20) transitioning into mirror water (0.03)
+    traceFractalBlob(rctx, 1.26)
+    rctx.fillStyle = 'rgba(52,52,52,0.82)'
     rctx.fill()
     traceFractalBlob(rctx, 1.0)
-    rctx.fillStyle = 'rgb(14,14,14)' // calm rainwater roughness ~0.055
+    rctx.fillStyle = 'rgb(8,8,8)' // mirror-slick rainwater roughness ~0.03
     rctx.fill()
 
-    // Flatten concrete bump strictly inside standing water (real puddles self-level!)
-    traceFractalBlob(bctx, 0.96)
+    // Flatten concrete bump inside puddles (standing water self-levels!)
+    traceFractalBlob(bctx, 0.97)
     bctx.fillStyle = 'rgb(128,128,128)'
     bctx.fill()
 
-    // Crisp feathered puddle reflection mask (drives MeshReflectorMaterial alphaMap!)
+    // Crisp feathered puddle reflection mask driving planar MeshReflectorMaterial!
     mctx.save()
-    mctx.filter = 'blur(2.2px)'
-    traceFractalBlob(mctx, 0.97)
-    mctx.fillStyle = '#ffffff'
+    mctx.filter = 'blur(4.0px)'
+    traceFractalBlob(mctx, 1.0)
+    mctx.fillStyle = `rgba(255,255,255,${opacity})`
     mctx.fill()
     mctx.restore()
   }
 
-  // Exact world-space puddle placement reflecting nearby neon signs, vending cans, kiosk & skyline
-  drawIrregularPuddle(0.6, -2.5, 2.3, 1.12, -0.18, 1.2)   // center-front: sunset sky + DEV.LAB
-  drawIrregularPuddle(6.1, -4.3, 1.9, 0.98, 0.24, 2.8)    // vending machine: coral/cyan cans
-  drawIrregularPuddle(2.9, -6.0, 1.7, 0.80, -0.12, 4.1)   // ANIME 129+: cool cyan billboard
-  drawIrregularPuddle(-4.3, -2.4, 1.55, 0.84, 0.16, 5.4)  // kiosk doorway: warm amber light
-  drawIrregularPuddle(1.3, -4.5, 1.15, 0.56, 0.06, 6.7)   // feeding linear drainage trench
-  drawIrregularPuddle(-1.5, -8.3, 1.95, 0.62, 0.03, 7.9)  // parapet gutter: skyline & beacons
-  drawIrregularPuddle(8.6, -6.9, 1.35, 0.72, -0.22, 9.1)  // water tank corner pool
+  // Distinct broken-up organic rain puddles (~42% foreground coverage) leaving gritty wet asphalt/concrete channels visible between reflections:
+  drawIrregularPuddle(-7.2, -0.6, 2.1, 1.3, -0.14, 0.8, 0.90)  // far-left foreground: hot magenta 新德里 2099
+  drawIrregularPuddle(-4.6, -1.6, 1.7, 1.0, 0.22, 1.4, 0.86)   // left-mid magenta + blue
+  drawIrregularPuddle(-3.1, -3.4, 1.6, 0.95, -0.18, 1.9, 0.84) // left-mid blue tower spill
+  drawIrregularPuddle(-1.2, -0.4, 2.0, 1.25, -0.08, 2.5, 0.92) // bottom-center foreground: sunset orange + DEV.LAB
+  drawIrregularPuddle(-0.1, -2.5, 2.1, 1.15, 0.14, 3.1, 0.90)  // mid-center: fiery orange + DEV.LAB
+  drawIrregularPuddle(2.0, -1.1, 1.8, 1.05, -0.16, 3.8, 0.88)  // center-right: violet + ANIME cyan
+  drawIrregularPuddle(3.8, -2.6, 1.9, 1.1, 0.12, 4.3, 0.90)    // ANIME 129+ cyan reflection pool
+  drawIrregularPuddle(5.8, -1.2, 1.75, 1.05, -0.12, 4.9, 0.88) // right foreground: cyan + pink
+  drawIrregularPuddle(7.6, -2.8, 2.0, 1.2, 0.20, 5.4, 0.92)    // vending machine foreground pink/cyan pool
+  drawIrregularPuddle(9.0, -1.3, 1.6, 1.0, -0.22, 6.0, 0.86)   // far-right corner pink/magenta
+  drawIrregularPuddle(0.6, -5.2, 2.2, 1.0, -0.06, 6.5, 0.82)   // mid-center rear: sunset + train
+  drawIrregularPuddle(3.6, -6.2, 2.0, 0.95, -0.14, 7.1, 0.84)  // ANIME 129+ base pool
+  drawIrregularPuddle(7.0, -5.3, 1.8, 0.95, 0.12, 7.7, 0.88)   // vending machine base spill
+  drawIrregularPuddle(-1.5, -8.3, 2.2, 0.78, 0.03, 8.4, 0.78)  // parapet gutter: skyline & beacons
+  drawIrregularPuddle(9.5, -7.2, 1.5, 0.85, -0.20, 9.2, 0.82)  // water tank corner pool
+  drawIrregularPuddle(-5.6, -6.2, 1.6, 0.9, 0.10, 9.9, 0.80)   // kiosk doorway warm orange spill
 
-  // Small dry island pebbles poking through one puddle edge for lived-in imperfection
-  const islandX = wxToPx(1.1)
-  const islandY = wzToPy(-2.1)
-  mctx.fillStyle = '#000000'
-  mctx.beginPath()
-  mctx.ellipse(islandX, islandY, 11, 5.5, -0.3, 0, Math.PI * 2)
-  mctx.fill()
+  // Crisp rough wet concrete islands breaking up the puddles
+  const islands = [
+    [-2.5, 0.1, 28, 12, -0.22],
+    [1.0, -0.3, 26, 11, 0.18],
+    [4.4, -0.7, 24, 10, -0.15],
+    [1.5, -3.5, 26, 11, 0.08],
+    [-4.8, -4.1, 24, 10, 0.24],
+    [6.6, -1.6, 20, 8, -0.12],
+    [-0.4, -3.4, 22, 9, 0.14],
+    [2.9, -2.0, 18, 8, -0.10],
+  ]
+  islands.forEach(([wx, wz, rxPx, ryPx, rot]) => {
+    mctx.save()
+    mctx.filter = 'blur(2.5px)'
+    mctx.fillStyle = 'rgba(0,0,0,0.96)'
+    mctx.beginPath()
+    mctx.ellipse(wxToPx(wx), wzToPy(wz), rxPx, ryPx, rot, 0, Math.PI * 2)
+    mctx.fill()
+    mctx.restore()
+  })
 
-  const normalC = heightCanvasToNormalCanvas(bumpC, 2.15)
+  // Keep areas outside puddles dark & unreflective (0 in mask) so gritty wet concrete reads strongly between puddles
+
+  const normalC = heightCanvasToNormalCanvas(bumpC, 2.05)
   const aoTex = finalizeTexture(aoC, { clamp: true })
   aoTex.channel = 0 // Three.js r152+ uses channel 1 (uv1) by default; pin to primary uv channel 0
 
@@ -516,13 +546,13 @@ export function createPuddleRippleNormalMap() {
     const v = (y / size) * Math.PI * 2
     for (let x = 0; x < size; x += 1) {
       const u = (x / size) * Math.PI * 2
-      // Multi-directional periodic waves tile seamlessly with zero seam line
+      // Smooth horizontally elongated ripples so reflections streak like real rain puddles
       const h =
         0.5 +
-        0.16 * Math.sin(u * 3 + v * 2) +
-        0.12 * Math.cos(u * 5 - v * 4) +
-        0.09 * Math.sin(u * 7 + v * 6) +
-        0.07 * Math.cos(u * 2 - v * 9)
+        0.18 * Math.sin(u * 2 + v * 3) +
+        0.14 * Math.cos(u * 3 - v * 5) +
+        0.09 * Math.sin(u * 4 + v * 7) +
+        0.06 * Math.cos(u * 2 - v * 9)
       const val = Math.max(0, Math.min(255, Math.round(h * 255)))
       const idx = (y * size + x) * 4
       data[idx] = val
@@ -532,8 +562,8 @@ export function createPuddleRippleNormalMap() {
     }
   }
   ctx.putImageData(img, 0, 0)
-  const normalC = heightCanvasToNormalCanvas(c, 1.4)
-  return finalizeTexture(normalC, { repeat: [6, 4] })
+  const normalC = heightCanvasToNormalCanvas(c, 1.35)
+  return finalizeTexture(normalC, { repeat: [3, 14] })
 }
 
 export const createTarGravelMaps = createRooftopConcreteMaps
@@ -862,7 +892,7 @@ export function createBrutalistFacadeMaps() {
 }
 
 /**
- * 2x2 holographic billboard atlas for instanced skyline rooftop signs.
+ * 2x2 vivid cyberpunk holographic billboard atlas for instanced skyline rooftop signs.
  */
 export function createBillboardAtlasTexture() {
   const size = 512
@@ -872,48 +902,224 @@ export function createBillboardAtlasTexture() {
   const ctx = c.getContext('2d')
 
   const cells = [
-    { x: 0, y: 0, bg: '#0b1322', accent: '#58c4e8', sub: '#e8a862', title: 'DELHI // 99', label: 'TRANSIT GRID' },
-    { x: 256, y: 0, bg: '#181020', accent: '#d97252', sub: '#ffd180', title: 'KUSANAGI', label: 'CYBERNETICS' },
-    { x: 0, y: 256, bg: '#0c1820', accent: '#5eead4', sub: '#67d5ff', title: 'NEURAL LAB', label: 'CLOUD INFRA' },
-    { x: 256, y: 256, bg: '#161124', accent: '#e8b66e', sub: '#c46482', title: 'SECTOR 07', label: 'METRO RADIO' },
+    { x: 0, y: 0, bg: '#061529', accent: '#00e5ff', sub: '#ff20c8', title: 'DELHI // 99', label: 'TRANSIT GRID' },
+    { x: 256, y: 0, bg: '#1e092b', accent: '#ff20c8', sub: '#00e5ff', title: 'KUSANAGI', label: 'CYBERNETICS' },
+    { x: 0, y: 256, bg: '#091130', accent: '#1677ff', sub: '#8b35ff', title: 'NEURAL LAB', label: 'CLOUD INFRA' },
+    { x: 256, y: 256, bg: '#220e14', accent: '#ff762e', sub: '#ff20c8', title: 'SECTOR 07', label: 'METRO RADIO' },
   ]
 
   cells.forEach(({ x, y, bg, accent, sub, title, label }) => {
     ctx.fillStyle = bg
     ctx.fillRect(x, y, 256, 256)
     const g = ctx.createLinearGradient(x, y, x + 256, y + 256)
-    g.addColorStop(0, `${accent}33`)
+    g.addColorStop(0, `${accent}66`)
+    g.addColorStop(0.55, `${sub}24`)
     g.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = g
     ctx.fillRect(x, y, 256, 256)
 
     // Scanlines
-    ctx.fillStyle = 'rgba(255,255,255,0.05)'
-    for (let sy = y + 8; sy < y + 248; sy += 6) ctx.fillRect(x + 8, sy, 240, 1)
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'
+    for (let sy = y + 6; sy < y + 250; sy += 5) ctx.fillRect(x + 8, sy, 240, 1)
 
     ctx.strokeStyle = accent
-    ctx.lineWidth = 6
+    ctx.lineWidth = 7
+    ctx.shadowColor = accent
+    ctx.shadowBlur = 14
     ctx.strokeRect(x + 12, y + 12, 232, 232)
+    ctx.shadowBlur = 0
 
     ctx.fillStyle = sub
-    ctx.fillRect(x + 28, y + 48, 68, 6)
+    ctx.fillRect(x + 28, y + 44, 78, 7)
 
     ctx.fillStyle = '#ffffff'
     ctx.font = '700 34px "Space Grotesk", sans-serif'
-    ctx.fillText(title, x + 28, y + 128)
+    ctx.shadowColor = accent
+    ctx.shadowBlur = 10
+    ctx.fillText(title, x + 28, y + 126)
+    ctx.shadowBlur = 0
 
     ctx.fillStyle = accent
-    ctx.font = '600 18px "JetBrains Mono", monospace'
-    ctx.fillText(label, x + 28, y + 178)
+    ctx.font = '700 18px "JetBrains Mono", monospace'
+    ctx.fillText(label, x + 28, y + 174)
 
-    ctx.fillStyle = 'rgba(255,255,255,0.38)'
-    ctx.fillRect(x + 28, y + 206, 180, 3)
+    ctx.fillStyle = sub
+    ctx.fillRect(x + 28, y + 204, 180, 4)
   })
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * 2x2 vertical cyberpunk neon blade sign atlas (Tokyo / Neo Delhi 2099 vertical typography).
+ */
+export function createVerticalNeonAtlasTexture() {
+  const size = 512
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')
+
+  const signs = [
+    { x: 0, y: 0, bg: '#1e0522', color: '#ff20c8', border: '#ff52d6', chars: ['新', '都', '市', '99'] },
+    { x: 256, y: 0, bg: '#04172a', color: '#00e5ff', border: '#4ef0ff', chars: ['電', '脳', '街', '07'] },
+    { x: 0, y: 256, bg: '#061130', color: '#1677ff', border: '#4c9aff', chars: ['ネ', 'オ', '東', '京'] },
+    { x: 256, y: 256, bg: '#180930', color: '#8b35ff', border: '#c27aff', chars: ['深', '夜', '酒', '場'] },
+  ]
+
+  signs.forEach(({ x, y, bg, color, border, chars }) => {
+    ctx.fillStyle = bg
+    ctx.fillRect(x, y, 256, 256)
+
+    // Glowing inner border frame
+    ctx.strokeStyle = border
+    ctx.lineWidth = 10
+    ctx.shadowColor = color
+    ctx.shadowBlur = 18
+    ctx.strokeRect(x + 18, y + 14, 220, 228)
+    ctx.shadowBlur = 0
+
+    // Accent bars
+    ctx.fillStyle = color
+    ctx.fillRect(x + 36, y + 28, 184, 5)
+    ctx.fillRect(x + 36, y + 224, 184, 5)
+
+    // Bold glowing vertical glyphs
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '800 44px "Noto Sans JP", "Space Grotesk", sans-serif'
+    chars.forEach((ch, idx) => {
+      const cy = y + 58 + idx * 46
+      ctx.shadowColor = color
+      ctx.shadowBlur = 16
+      ctx.fillStyle = '#fff5ff'
+      ctx.fillText(ch, x + 128, cy)
+      ctx.fillStyle = border
+      ctx.fillText(ch, x + 128, cy)
+    })
+    ctx.shadowBlur = 0
+  })
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Iconic far-left vertical hot-magenta neon sign reading 新德里 2099 (Neo Delhi 2099).
+ */
+export function createNeoDelhiSignTexture() {
+  const w = 256
+  const h = 768
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')
+
+  ctx.fillStyle = '#1b0420'
+  ctx.fillRect(0, 0, w, h)
+
+  const g = ctx.createLinearGradient(0, 0, 0, h)
+  g.addColorStop(0, 'rgba(255,32,200,0.42)')
+  g.addColorStop(0.5, 'rgba(139,53,255,0.22)')
+  g.addColorStop(1, 'rgba(255,32,200,0.48)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
+
+  // Glowing pink-magenta neon tube border
+  ctx.strokeStyle = '#ff6ae0'
+  ctx.lineWidth = 10
+  ctx.shadowColor = '#ff20c8'
+  ctx.shadowBlur = 24
+  ctx.strokeRect(18, 18, w - 36, h - 36)
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 3
+  ctx.strokeRect(18, 18, w - 36, h - 36)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '800 124px "Noto Sans SC", "Noto Sans JP", "Space Grotesk", sans-serif'
+  const chars = ['新', '德', '里']
+  chars.forEach((ch, idx) => {
+    const cy = 148 + idx * 172
+    ctx.shadowColor = '#ff20c8'
+    ctx.shadowBlur = 28
+    ctx.fillStyle = '#ff8de8'
+    ctx.fillText(ch, w / 2, cy)
+    ctx.shadowBlur = 8
+    ctx.fillStyle = '#fff5fc'
+    ctx.fillText(ch, w / 2, cy)
+  })
+
+  // Divider bar + 2099
+  ctx.shadowColor = '#ff20c8'
+  ctx.shadowBlur = 18
+  ctx.fillStyle = '#ff40d4'
+  ctx.fillRect(46, 594, w - 92, 6)
+  ctx.font = '800 68px "JetBrains Mono", monospace'
+  ctx.fillStyle = '#ffd6f6'
+  ctx.fillText('2099', w / 2, 668)
+  ctx.shadowBlur = 0
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * Glowing violet-magenta vertical holographic tower advertisement screen (matches right-mid skyline tower).
+ */
+export function createMagentaAdTowerTexture() {
+  const w = 256
+  const h = 384
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+
+  const paint = (img = null) => {
+    const g = ctx.createLinearGradient(0, 0, w, h)
+    g.addColorStop(0, '#3b0aa6')
+    g.addColorStop(0.5, '#c4169c')
+    g.addColorStop(1, '#1d0748')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+
+    if (img) {
+      ctx.drawImage(img, 0, 0, w, h)
+      const tint = ctx.createLinearGradient(0, h * 0.65, 0, h)
+      tint.addColorStop(0, 'rgba(30,6,60,0)')
+      tint.addColorStop(1, 'rgba(18,4,40,0.82)')
+      ctx.fillStyle = tint
+      ctx.fillRect(0, h * 0.65, w, h * 0.35)
+    }
+
+    // Fine scanlines & crisp magenta border
+    ctx.fillStyle = 'rgba(0,0,0,0.14)'
+    for (let y = 0; y < h; y += 5) ctx.fillRect(0, y, w, 1.5)
+    ctx.strokeStyle = '#ff72e4'
+    ctx.lineWidth = 6
+    ctx.strokeRect(4, 4, w - 8, h - 8)
+
+    tex.needsUpdate = true
+  }
+
+  paint(null)
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.onload = () => paint(img)
+  img.src = neoTowerAdUrl
   return tex
 }
 
@@ -938,20 +1144,20 @@ export function createVendingDisplayTexture() {
 
   // Glowing top header fascia
   const topGrad = ctx.createLinearGradient(30, 28, 482, 28)
-  topGrad.addColorStop(0, '#ff6d3d')
-  topGrad.addColorStop(0.52, '#ffc470')
-  topGrad.addColorStop(1, '#4cd6ff')
+  topGrad.addColorStop(0, '#ff20c8')
+  topGrad.addColorStop(0.52, '#ff762e')
+  topGrad.addColorStop(1, '#00e5ff')
   ctx.fillStyle = topGrad
   ctx.fillRect(30, 26, 452, 46)
   ctx.fillStyle = '#0d1320'
   ctx.font = '700 22px "JetBrains Mono", monospace'
-  ctx.fillText('NEO-DELHI // DRINKS 24H', 90, 57)
+  ctx.fillText('DRINKS ドリンク 24H', 100, 57)
 
   // Recessed backlit display bay with realistic overhead shelf lighting falloff
   const bayGrad = ctx.createLinearGradient(0, 88, 0, 496)
-  bayGrad.addColorStop(0, '#e3edfa')
-  bayGrad.addColorStop(0.5, '#b8cae3')
-  bayGrad.addColorStop(1, '#849bb9')
+  bayGrad.addColorStop(0, '#f0f7ff')
+  bayGrad.addColorStop(0.5, '#cce4ff')
+  bayGrad.addColorStop(1, '#9cc4f0')
   ctx.fillStyle = bayGrad
   ctx.fillRect(30, 88, 452, 408)
 
@@ -966,10 +1172,8 @@ export function createVendingDisplayTexture() {
 
   for (let r = 0; r < 3; r += 1) {
     const sy = 112 + r * 126
-    // Shelf shadow under LED bar
     ctx.fillStyle = 'rgba(12,18,30,0.22)'
     ctx.fillRect(32, sy - 6, 448, 12)
-    // Brushed shelf deck
     ctx.fillStyle = '#1e293b'
     ctx.fillRect(34, sy + 88, 444, 14)
 
@@ -978,7 +1182,6 @@ export function createVendingDisplayTexture() {
       const d = drinks[(r * 2 + col) % drinks.length]
       const isBottle = (col + r) % 2 === 0
 
-      // Metallic cylindrical shading gradient
       const cg = ctx.createLinearGradient(cx, sy, cx + 46, sy)
       cg.addColorStop(0, d.c1)
       cg.addColorStop(0.32, d.c2)
@@ -994,54 +1197,48 @@ export function createVendingDisplayTexture() {
         ctx.fillRect(cx + 5, sy + 24, 36, 60)
       }
 
-      // Label wrap
       ctx.fillStyle = 'rgba(10,16,28,0.68)'
       ctx.fillRect(cx + 6, sy + 40, 34, 18)
       ctx.fillStyle = '#f8fafc'
       ctx.font = '700 8px "JetBrains Mono", monospace'
       ctx.fillText(d.name, cx + 9, sy + 52)
 
-      // Specular highlight bar
       ctx.fillStyle = 'rgba(255,255,255,0.45)'
       ctx.fillRect(cx + 11, sy + 22, 5, 58)
 
-      // Warm (hot) / Cyan (cold) selection indicator button under each drink
-      ctx.fillStyle = d.hot ? '#ff6d3d' : '#38bdf8'
+      ctx.fillStyle = d.hot ? '#ff762e' : '#00e5ff'
       ctx.fillRect(cx + 8, sy + 104, 30, 8)
     }
   }
 
-  // Subtle diagonal glass glare reflection
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'
   ctx.beginPath()
   ctx.moveTo(86, 88); ctx.lineTo(205, 88); ctx.lineTo(96, 496); ctx.lineTo(30, 496)
   ctx.closePath(); ctx.fill()
 
-  // Price LCD readout & contactless pay badge
   ctx.fillStyle = '#070d18'
   ctx.fillRect(326, 518, 152, 44)
   ctx.strokeStyle = '#334155'
   ctx.lineWidth = 3
   ctx.strokeRect(326, 518, 152, 44)
-  ctx.fillStyle = '#5eead4'
+  ctx.fillStyle = '#00e5ff'
   ctx.font = '700 22px "JetBrains Mono", monospace'
   ctx.fillText('₹130 / NFC', 338, 548)
 
-  ctx.fillStyle = '#ff6d3d'
+  ctx.fillStyle = '#ff20c8'
   ctx.fillRect(36, 522, 260, 36)
-  ctx.fillStyle = '#0d1320'
+  ctx.fillStyle = '#ffffff'
   ctx.font = '700 17px "JetBrains Mono", monospace'
   ctx.fillText('HOT CHAI · COLD SODA', 56, 546)
 
-  // Recessed metallic dispenser flap slot
   ctx.fillStyle = '#060a12'
   ctx.fillRect(38, 592, 436, 134)
   ctx.strokeStyle = '#3b4e6e'
   ctx.lineWidth = 6
   ctx.strokeRect(38, 592, 436, 134)
-  ctx.fillStyle = 'rgba(76,214,255,0.18)'
+  ctx.fillStyle = 'rgba(0,229,255,0.22)'
   ctx.fillRect(48, 602, 416, 10)
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'
   ctx.fillRect(196, 616, 120, 6)
 
   const tex = new THREE.CanvasTexture(c)
@@ -1051,61 +1248,210 @@ export function createVendingDisplayTexture() {
 }
 
 /**
- * High-contrast holographic glass rooftop sign texture.
+ * High-contrast holographic glass rooftop billboard texture.
+ * Supports specialized hero variants for DEV.LAB (warm orange) and ANIME 129+ (bright cyan + magenta + anime art).
  */
-export function createHoloSignTexture(title, subtitle, accent = '#ff7a59', secondary = '#67d5ff') {
+export function createHoloSignTexture(title, subtitle, accent = '#ff762e', secondary = '#00e5ff', variant = 'default') {
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 256
+  canvas.width = 768
+  canvas.height = 384
   const ctx = canvas.getContext('2d')
-
-  ctx.clearRect(0, 0, 512, 256)
-  const bg = ctx.createLinearGradient(0, 0, 512, 256)
-  bg.addColorStop(0, 'rgba(10, 14, 28, 0.88)')
-  bg.addColorStop(1, 'rgba(22, 18, 42, 0.62)')
-  ctx.fillStyle = bg
-  ctx.fillRect(10, 10, 492, 236)
-
-  ctx.fillStyle = 'rgba(255,255,255,0.038)'
-  for (let y = 14; y < 246; y += 6) {
-    ctx.fillRect(10, y, 492, 1)
-  }
-
-  ctx.strokeStyle = accent
-  ctx.lineWidth = 4.5
-  const c = 28
-  ;[
-    [16, 16, 1, 1],
-    [496, 16, -1, 1],
-    [16, 240, 1, -1],
-    [496, 240, -1, -1],
-  ].forEach(([x, y, dx, dy]) => {
-    ctx.beginPath()
-    ctx.moveTo(x, y + dy * c)
-    ctx.lineTo(x, y)
-    ctx.lineTo(x + dx * c, y)
-    ctx.stroke()
-  })
-
-  ctx.fillStyle = secondary
-  ctx.fillRect(42, 46, 86, 4)
-
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 46px "Space Grotesk", sans-serif'
-  ctx.fillText(title, 42, 128)
-
-  ctx.fillStyle = '#ffd180'
-  ctx.font = '600 22px "JetBrains Mono", monospace'
-  ctx.fillText(subtitle, 42, 178)
-
-  ctx.fillStyle = 'rgba(103, 213, 255, 0.88)'
-  ctx.font = '500 15px "JetBrains Mono", monospace'
-  ctx.fillText('NEO-DELHI // 2099 · 28.61N 77.20E', 42, 214)
-
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
-  tex.needsUpdate = true
+
+  const paintBase = (artImg = null) => {
+    ctx.clearRect(0, 0, 768, 384)
+
+    if (variant === 'anime') {
+      // Bright cyan holographic display with hot magenta accents + anime character portrait on the right half
+      const bg = ctx.createLinearGradient(0, 0, 768, 384)
+      bg.addColorStop(0, 'rgba(4, 24, 52, 0.94)')
+      bg.addColorStop(0.55, 'rgba(10, 32, 74, 0.92)')
+      bg.addColorStop(1, 'rgba(32, 12, 62, 0.94)')
+      ctx.fillStyle = bg
+      ctx.fillRect(10, 10, 748, 364)
+
+      if (artImg) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(318, 16, 434, 352)
+        ctx.clip()
+        // Cover-fit portrait slightly right-weighted
+        const imgAspect = artImg.width / Math.max(1, artImg.height)
+        const boxW = 460
+        const boxH = 360
+        let drawW = boxW
+        let drawH = boxW / imgAspect
+        if (drawH < boxH) {
+          drawH = boxH
+          drawW = boxH * imgAspect
+        }
+        ctx.drawImage(artImg, 318 + (boxW - drawW) * 0.42, 12 + (boxH - drawH) * 0.45, drawW, drawH)
+        ctx.restore()
+
+        // Smooth cyan/indigo left-fade mask so typography reads razor-sharp
+        const fade = ctx.createLinearGradient(300, 0, 500, 0)
+        fade.addColorStop(0, 'rgba(5, 22, 54, 0.98)')
+        fade.addColorStop(0.45, 'rgba(6, 26, 62, 0.65)')
+        fade.addColorStop(1, 'rgba(6, 26, 62, 0.0)')
+        ctx.fillStyle = fade
+        ctx.fillRect(298, 14, 210, 356)
+      }
+
+      // Subtle magenta ambient rim wash in lower-right & top corner
+      const magWash = ctx.createRadialGradient(710, 320, 10, 710, 320, 260)
+      magWash.addColorStop(0, 'rgba(255, 32, 200, 0.34)')
+      magWash.addColorStop(1, 'rgba(255, 32, 200, 0)')
+      ctx.fillStyle = magWash
+      ctx.fillRect(10, 10, 748, 364)
+
+      // Subtle electric cyan glow wash on left (preserves deep navy-blue contrast)
+      const cyanWash = ctx.createRadialGradient(140, 160, 10, 140, 160, 320)
+      cyanWash.addColorStop(0, 'rgba(0, 229, 255, 0.14)')
+      cyanWash.addColorStop(1, 'rgba(0, 229, 255, 0)')
+      ctx.fillStyle = cyanWash
+      ctx.fillRect(10, 10, 748, 364)
+
+      // Fine scanlines
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.06)'
+      for (let y = 14; y < 370; y += 6) ctx.fillRect(12, y, 744, 1.2)
+
+      // Sleek thin electric-cyan HUD frame matching reference
+      ctx.strokeStyle = '#00d8ff'
+      ctx.lineWidth = 4
+      ctx.shadowColor = '#00e5ff'
+      ctx.shadowBlur = 12
+      ctx.strokeRect(12, 12, 744, 360)
+      ctx.shadowBlur = 0
+
+      // Crisp subtle corner ticks
+      ctx.strokeStyle = '#7cf0ff'
+      ctx.lineWidth = 3
+      const br = 24
+      ;[[22, 22, 1, 1], [746, 22, -1, 1], [22, 362, 1, -1], [746, 362, -1, -1]].forEach(([bx, by, dx, dy]) => {
+        ctx.beginPath()
+        ctx.moveTo(bx, by + dy * br)
+        ctx.lineTo(bx, by)
+        ctx.lineTo(bx + dx * br, by)
+        ctx.stroke()
+      })
+
+      // Crisp holographic typography (matching reference 3 lines)
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#f2feff'
+      ctx.shadowColor = '#00e5ff'
+      ctx.shadowBlur = 14
+      ctx.font = '800 58px "Space Grotesk", sans-serif'
+      ctx.fillText(title, 52, 168)
+      ctx.shadowBlur = 0
+
+      ctx.fillStyle = '#a6f4ff'
+      ctx.font = '700 28px "JetBrains Mono", monospace'
+      ctx.fillText(subtitle, 52, 224)
+
+      ctx.fillStyle = '#7ee8ff'
+      ctx.font = '600 19px "JetBrains Mono", monospace'
+      ctx.fillText('WATCH · ENJOY · RELAX', 52, 268)
+      tex.needsUpdate = true
+      return
+    }
+
+    if (variant === 'devlab') {
+      // Sleek dark charcoal industrial digital billboard with razor-thin warm orange border (matches reference!)
+      const bg = ctx.createLinearGradient(0, 0, 768, 384)
+      bg.addColorStop(0, 'rgba(10, 11, 18, 0.96)')
+      bg.addColorStop(0.55, 'rgba(14, 12, 18, 0.95)')
+      bg.addColorStop(1, 'rgba(10, 9, 16, 0.96)')
+      ctx.fillStyle = bg
+      ctx.fillRect(10, 10, 748, 364)
+
+      const orangeWash = ctx.createRadialGradient(220, 175, 20, 220, 175, 340)
+      orangeWash.addColorStop(0, 'rgba(255, 118, 46, 0.08)')
+      orangeWash.addColorStop(0.7, 'rgba(255, 76, 26, 0.02)')
+      orangeWash.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = orangeWash
+      ctx.fillRect(10, 10, 748, 364)
+
+      // Fine horizontal scanlines
+      ctx.fillStyle = 'rgba(255, 175, 120, 0.045)'
+      for (let y = 14; y < 370; y += 6) ctx.fillRect(12, y, 744, 1.2)
+
+      // Razor-thin glowing warm-orange border
+      ctx.strokeStyle = '#ff762e'
+      ctx.lineWidth = 4
+      ctx.shadowColor = '#ff762e'
+      ctx.shadowBlur = 14
+      ctx.strokeRect(14, 14, 740, 356)
+      ctx.shadowBlur = 0
+
+      ctx.strokeStyle = '#ffb86c'
+      ctx.lineWidth = 2.5
+      const br = 24
+      ;[[24, 24, 1, 1], [744, 24, -1, 1], [24, 360, 1, -1], [744, 360, -1, -1]].forEach(([bx, by, dx, dy]) => {
+        ctx.beginPath()
+        ctx.moveTo(bx, by + dy * br)
+        ctx.lineTo(bx, by)
+        ctx.lineTo(bx + dx * br, by)
+        ctx.stroke()
+      })
+
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#ffeedf'
+      ctx.shadowColor = '#ff762e'
+      ctx.shadowBlur = 14
+      ctx.font = '800 72px "Space Grotesk", sans-serif'
+      ctx.fillText(title, 62, 162)
+      ctx.shadowBlur = 0
+
+      ctx.fillStyle = '#ffb05e'
+      ctx.font = '700 31px "JetBrains Mono", monospace'
+      ctx.fillText(subtitle, 62, 232)
+
+      ctx.fillStyle = 'rgba(255, 226, 200, 0.90)'
+      ctx.font = '600 24px "JetBrains Mono", monospace'
+      ctx.fillText('BUILD · CODE · INNOVATE', 62, 286)
+      tex.needsUpdate = true
+      return
+    }
+
+    // Default cyberpunk sign fallback
+    const bg = ctx.createLinearGradient(0, 0, 768, 384)
+    bg.addColorStop(0, 'rgba(10, 14, 32, 0.92)')
+    bg.addColorStop(1, 'rgba(24, 12, 46, 0.86)')
+    ctx.fillStyle = bg
+    ctx.fillRect(10, 10, 748, 364)
+
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'
+    for (let y = 14; y < 370; y += 6) ctx.fillRect(10, y, 748, 1.5)
+
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 6
+    ctx.strokeRect(18, 18, 732, 348)
+
+    ctx.fillStyle = secondary
+    ctx.fillRect(54, 62, 120, 6)
+    ctx.fillStyle = '#f8fafc'
+    ctx.font = '700 66px "Space Grotesk", sans-serif'
+    ctx.fillText(title, 54, 178)
+    ctx.fillStyle = accent
+    ctx.font = '600 30px "JetBrains Mono", monospace'
+    ctx.fillText(subtitle, 54, 248)
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.9)'
+    ctx.font = '500 20px "JetBrains Mono", monospace'
+    ctx.fillText('NEO-DELHI // 2099 · 28.61N 77.20E', 54, 304)
+    tex.needsUpdate = true
+  }
+
+  paintBase(null)
+
+  if (variant === 'anime') {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => paintBase(img)
+    img.src = animeBillboardArtUrl
+  }
+
   return tex
 }
 
