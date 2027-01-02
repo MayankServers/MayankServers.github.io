@@ -616,6 +616,7 @@ export default function MetroTrain({ position = [0, 1.4, -27], cameraFxRef }) {
   const prevMidXRef = useRef(12)
   const passCooldownRef = useRef(0)
   const wheelAngleRef = useRef(0)
+  const trainPhaseRef = useRef(0.55)
 
   const registerWheel = (el) => {
     if (el && !wheelRefs.current.includes(el)) {
@@ -755,8 +756,11 @@ export default function MetroTrain({ position = [0, 1.4, -27], cameraFxRef }) {
     if (!trainRef.current) return
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
-    // Brisk elevated express sweep (~14.7s full loop; 8 cars glide smoothly behind DEV.LAB & ANIME 129+)
-    const cycle = (t * 0.068 + 0.55) % 1
+    const fx = cameraFxRef?.current
+    const speedMult = fx?.trainPaused ? 0 : fx?.trainSpeed || 1
+    // Brisk elevated express sweep (~14.7s full loop at 1x; 2x/3x/pause update smoothly with zero jump)
+    trainPhaseRef.current = (trainPhaseRef.current + dt * 0.068 * speedMult) % 1
+    const cycle = trainPhaseRef.current
     const nextX = -68 + cycle * 136
     let dx = nextX - lastXRef.current
     if (dx < -40) dx = 0 // loop wrap reset

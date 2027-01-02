@@ -85,7 +85,7 @@ export default function Hero({
                 }`}
               >
                 {tourActive ? <Square size={13} className="fill-current" /> : <Film size={15} />}
-                {tourActive ? 'Skip Tour' : 'Watch Tour'}
+                {tourActive ? 'Skip Intro' : 'Watch Cinematic Tour'}
               </button>
               <button
                 type="button"
@@ -134,7 +134,7 @@ export default function Hero({
               >
                 ANIME 129+
               </button>
-              <span className="text-[#d7e5f8]/58">· C Drone · E Vending · T Tour</span>
+              <span className="text-[#d7e5f8]/58">· C Drone · E Vending · T OS</span>
             </motion.div>
             </motion.div>
           </div>

@@ -599,6 +599,7 @@ export default function RooftopEnvironment({
   dispenseEvent = null,
   onCollectCan,
   onSelectDiscovery,
+  neonPreset = 'default',
 }) {
   const concreteMaps = useMemo(() => createTarGravelMaps(), [])
   const rippleDistortTex = useMemo(() => createPuddleRippleNormalMap(), [])
@@ -723,6 +724,17 @@ export default function RooftopEnvironment({
   const matchaTint = useMemo(() => new THREE.Color('#16b87c'), [])
   const coralTint = useMemo(() => new THREE.Color('#ff823d'), [])
   const stormTint = useMemo(() => new THREE.Color('#1eaaff'), [])
+  const railLeftMatRef = useRef()
+  const railRightMatRef = useRef()
+  const neonMap = useMemo(
+    () => ({
+      cyan: new THREE.Color('#00e5ff').multiplyScalar(1.48),
+      magenta: new THREE.Color('#ff20c8').multiplyScalar(1.48),
+      violet: new THREE.Color('#8b35ff').multiplyScalar(1.52),
+      amber: new THREE.Color('#ff8a2e').multiplyScalar(1.45),
+    }),
+    []
+  )
 
   useEffect(() => {
     rippleUniforms.uOnlyRings.value = isHigh ? 1.0 : 0.0
@@ -818,13 +830,20 @@ export default function RooftopEnvironment({
       else if (drinkId === 'storm') tmpPuddleCol.lerp(stormTint, drinkMix * 0.52)
       puddleMatRef.current.color.lerp(tmpPuddleCol, 0.08)
     }
+    const neonOverride = neonMap[neonPreset] || null
+    if (railLeftMatRef.current) {
+      railLeftMatRef.current.color.lerp(neonOverride || railStripMagHdr, 0.08)
+    }
+    if (railRightMatRef.current) {
+      railRightMatRef.current.color.lerp(neonOverride || railStripCyanHdr, 0.08)
+    }
     if (vendStripLeftRef.current) {
-      vendStripLeftRef.current.color.copy(neonCyanBase)
+      vendStripLeftRef.current.color.copy(neonOverride || neonCyanBase)
       if (activeTint) vendStripLeftRef.current.color.lerp(activeTint, drinkMix * 0.75)
       vendStripLeftRef.current.color.multiplyScalar(0.95 + 0.05 * Math.sin(t * 1.9))
     }
     if (vendStripRightRef.current) {
-      vendStripRightRef.current.color.copy(neonCoralBase)
+      vendStripRightRef.current.color.copy(neonOverride || neonCoralBase)
       if (activeTint) vendStripRightRef.current.color.lerp(activeTint, drinkMix * 0.75)
       vendStripRightRef.current.color.multiplyScalar(flick)
     }
@@ -1236,11 +1255,11 @@ export default function RooftopEnvironment({
       {/* HDR neon rail strips along rooftop curb (magenta left -> cyan center/right) */}
       <mesh position={[-6.5, 0.78, -10.5]}>
         <boxGeometry args={[12, 0.04, 0.04]} />
-        <meshBasicMaterial color={railStripMagHdr} toneMapped={false} />
+        <meshBasicMaterial ref={railLeftMatRef} color={railStripMagHdr} toneMapped={false} />
       </mesh>
       <mesh position={[5.5, 0.78, -10.5]}>
         <boxGeometry args={[13, 0.04, 0.04]} />
-        <meshBasicMaterial color={railStripCyanHdr} toneMapped={false} />
+        <meshBasicMaterial ref={railRightMatRef} color={railStripCyanHdr} toneMapped={false} />
       </mesh>
     </group>
   )

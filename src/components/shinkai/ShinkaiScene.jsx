@@ -157,6 +157,35 @@ function AtmosphereController({ weather, atmosphereRef, hemiRef, moonRef, rimRef
   return null
 }
 
+function DiagnosticsSampler({ telemetryRef }) {
+  const { gl } = useThree()
+  const framesRef = useRef(0)
+  const accumRef = useRef(0)
+  useEffect(() => {
+    const prev = gl.info.autoReset
+    gl.info.autoReset = false
+    return () => {
+      gl.info.autoReset = prev
+    }
+  }, [gl])
+  useFrame((_, delta) => {
+    framesRef.current += 1
+    accumRef.current += delta
+    if (accumRef.current >= 0.35 && telemetryRef?.current) {
+      const fx = telemetryRef.current
+      fx.fps = Math.min(240, Math.max(1, framesRef.current / Math.max(0.001, accumRef.current)))
+      fx.drawCalls = gl.info.render.calls
+      fx.triangles = gl.info.render.triangles
+      fx.geometries = gl.info.memory.geometries
+      fx.textures = gl.info.memory.textures
+      framesRef.current = 0
+      accumRef.current = 0
+    }
+    gl.info.reset()
+  })
+  return null
+}
+
 function ShinkaiWorld({
   quality,
   pointerRef,
@@ -174,6 +203,8 @@ function ShinkaiWorld({
   onCollectCan,
   onSelectDiscovery,
   drinkEffectEvent,
+  neonPreset = 'default',
+  postfxPreset = 'default',
 }) {
   const { gl } = useThree()
   const lightningRef = useRef(0)
@@ -318,6 +349,7 @@ function ShinkaiWorld({
         />
       </Environment>
 
+      <DiagnosticsSampler telemetryRef={cameraFxRef} />
       <SkyDome weather={weather} lightningRef={lightningRef} atmosphereRef={atmosphereRef} />
       <LightningController weather={weather} lightningRef={lightningRef} cameraFxRef={cameraFxRef} />
       <AtmosphereController
@@ -374,6 +406,7 @@ function ShinkaiWorld({
         dispenseEvent={dispenseEvent}
         onCollectCan={onCollectCan}
         onSelectDiscovery={onSelectDiscovery}
+        neonPreset={neonPreset}
       />
       <SkylineAndTrain
         weather={weather}
@@ -404,7 +437,12 @@ function ShinkaiWorld({
         onTourLabel={onTourLabel}
         cameraFxRef={cameraFxRef}
       />
-      <PostProcessing quality={quality} cameraFxRef={cameraFxRef} />
+      <PostProcessing
+        quality={quality}
+        cameraFxRef={cameraFxRef}
+        postfxPreset={postfxPreset}
+        lightningRef={lightningRef}
+      />
     </>
   )
 }
@@ -455,6 +493,8 @@ export default function ShinkaiScene({
   onCollectCan,
   onSelectDiscovery,
   drinkEffectEvent = null,
+  neonPreset = 'default',
+  postfxPreset = 'default',
 }) {
   const reduced = usePrefersReducedMotion()
   const visible = usePageVisible()
@@ -524,6 +564,8 @@ export default function ShinkaiScene({
               onCollectCan={onCollectCan}
               onSelectDiscovery={onSelectDiscovery}
               drinkEffectEvent={drinkEffectEvent}
+              neonPreset={neonPreset}
+              postfxPreset={postfxPreset}
             />
           </Suspense>
         </Canvas>

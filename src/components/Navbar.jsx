@@ -172,15 +172,27 @@ export default function Navbar({
               onToggleQuality()
             }}
             className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all ${
-              quality === 'high'
+              quality === 'ultra' || quality === 'high'
                 ? 'border-[#ff7a59]/35 bg-[#ff7a59]/10 text-[#ffd180] hover:border-[#ff7a59]/65'
-                : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/75 hover:border-[#67d5ff]/45 hover:text-white'
+                : quality === 'low'
+                  ? 'border-white/10 bg-white/[0.03] text-[#d7e5f8]/55 hover:border-white/25 hover:text-white'
+                  : 'border-[#00e5ff]/30 bg-[#00e5ff]/10 text-[#7ceeff] hover:border-[#00e5ff]/60 hover:text-white'
             }`}
-            title="Toggle 3D Graphics Quality (High: planar reflections + 2K shadows | Medium: fast wet shader + 1K shadows)"
+            title="Cycle 3D Graphics Quality (Low / Balanced / Ultra)"
             aria-label={`Graphics quality: ${quality}. Click to switch.`}
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${quality === 'high' ? 'bg-[#ff7a59]' : 'bg-[#67d5ff]'}`} />
-            <span className="hidden sm:inline">{quality === 'high' ? 'HIGH' : 'MED'}</span>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                quality === 'ultra' || quality === 'high'
+                  ? 'bg-[#ff7a59]'
+                  : quality === 'low'
+                    ? 'bg-slate-400'
+                    : 'bg-[#00e5ff]'
+              }`}
+            />
+            <span className="hidden sm:inline">
+              {quality === 'ultra' || quality === 'high' ? 'ULTRA' : quality === 'low' ? 'LOW' : 'BAL'}
+            </span>
           </button>
 
           {/* Weather switcher (Dusk / Drizzle / Storm / Auto IST) */}
