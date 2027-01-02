@@ -14,6 +14,7 @@ import ZoneRail from './components/ZoneRail.jsx'
 import LensRaindrops from './components/LensRaindrops.jsx'
 import RooftopTerminal from './components/RooftopTerminal.jsx'
 import VendingMachine from './components/VendingMachine.jsx'
+import BillboardInspectOverlay from './components/BillboardInspectOverlay.jsx'
 import useSmoothScroll from './hooks/useSmoothScroll.js'
 import { usePrefersReducedMotion, useQualityTier } from './hooks/useEnvironment.js'
 import { useSmoothPointerRef } from './hooks/useSmoothPointer.js'
@@ -56,9 +57,49 @@ export default function App() {
   const [weather, setWeather] = useState('dusk')
   const [quality, setQuality] = useState(() => readInitialQuality(hwTier))
   const [terminalOpen, setTerminalOpen] = useState(false)
-  const [vendingOpen, setVendingOpen] = useState(false)
+  const [activeInspect, setActiveInspect] = useState(null) // null | 'vending' | 'devlab' | 'anime'
+  const [tourActive, setTourActive] = useState(false)
+  const [tourLabel, setTourLabel] = useState('')
   const [soundOn, setSoundOn] = useState(false)
   useSmoothScroll()
+
+  const clearOverlay = useCallback(() => {
+    setActiveInspect(null)
+    setTourActive(false)
+  }, [])
+
+  const openInspect = useCallback((id, toggle = false) => {
+    setTourActive(false)
+    setTerminalOpen(false)
+    setActiveInspect((prev) => (toggle && prev === id ? null : id))
+  }, [])
+
+  const toggleTour = useCallback(() => {
+    setTourActive((prev) => {
+      const next = !prev
+      if (next) {
+        setActiveInspect(null)
+        setTerminalOpen(false)
+        setTourLabel('01/07 · Rooftop Hero')
+      }
+      return next
+    })
+  }, [])
+
+  const stopTour = useCallback(() => {
+    setTourActive(false)
+  }, [])
+
+  const navigateToSection = useCallback((hash) => {
+    setActiveInspect(null)
+    setTourActive(false)
+    const target = document.querySelector(hash)
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      window.location.hash = hash
+    }
+  }, [])
 
   const handleSetQuality = useCallback((next) => {
     setQuality(next)
@@ -101,28 +142,52 @@ export default function App() {
     ambientAudio.setWeather(weather)
   }, [weather])
 
-  // Keyboard shortcuts: Ctrl+K / ` opens terminal, E inspects vending machine, Esc exits inspect
+  // Stop cinematic tour automatically if user scrolls or touches manually
+  useEffect(() => {
+    if (!tourActive) return undefined
+    const cancelOnManualInput = () => {
+      setTourActive(false)
+    }
+    window.addEventListener('wheel', cancelOnManualInput, { passive: true, once: true })
+    window.addEventListener('touchstart', cancelOnManualInput, { passive: true, once: true })
+    return () => {
+      window.removeEventListener('wheel', cancelOnManualInput)
+      window.removeEventListener('touchstart', cancelOnManualInput)
+    }
+  }, [tourActive])
+
+  // Unified keyboard shortcuts: Ctrl+K / ` terminal, E vending, T tour, Esc exit inspect/tour
   useEffect(() => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName
       const inField = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        clearOverlay()
         setTerminalOpen((v) => !v)
       } else if (e.key === '`' && !inField) {
         e.preventDefault()
+        clearOverlay()
         setTerminalOpen((v) => !v)
       } else if (!inField && !terminalOpen && e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         ambientAudio.playUiClick(520)
-        setVendingOpen((v) => !v)
-      } else if (e.key === 'Escape' && vendingOpen && !terminalOpen) {
-        setVendingOpen(false)
+        openInspect('vending', true)
+      } else if (!inField && !terminalOpen && e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        ambientAudio.playUiClick(640)
+        toggleTour()
+      } else if (e.key === 'Escape' && !terminalOpen && (activeInspect || tourActive)) {
+        ambientAudio.playUiClick(460)
+        clearOverlay()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [terminalOpen, vendingOpen])
+  }, [terminalOpen, activeInspect, tourActive, openInspect, toggleTour, clearOverlay])
+
+  const vendingOpen = activeInspect === 'vending'
+  const overlayBusy = Boolean(activeInspect) || tourActive
 
   return (
     <div className="relative isolate min-h-screen text-[#f4f7fb]">
@@ -131,27 +196,46 @@ export default function App() {
           pointerRef={pointerRef}
           weather={weather}
           quality={quality}
-          inspectVending={vendingOpen}
-          onInspectVending={() => setVendingOpen(true)}
+          activeInspect={activeInspect}
+          onInspectVending={() => openInspect('vending', false)}
+          onInspectBillboard={(id) => openInspect(id, true)}
+          tourActive={tourActive}
+          onTourEnd={stopTour}
+          onTourLabel={setTourLabel}
         />
       </Suspense>
 
       <LensRaindrops weather={weather} />
       <CustomCursor />
-      <ZoneRail />
+      <ZoneRail onClearOverlay={clearOverlay} />
 
       <Navbar
         weather={weather}
         onCycleWeather={cycleWeather}
         quality={quality}
         onToggleQuality={toggleQuality}
-        onOpenTerminal={() => setTerminalOpen(true)}
+        onOpenTerminal={() => {
+          clearOverlay()
+          setTerminalOpen(true)
+        }}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
+        tourActive={tourActive}
+        onToggleTour={toggleTour}
+        onClearOverlay={clearOverlay}
       />
 
       <main className="relative z-10">
-        <Hero onOpenTerminal={() => setTerminalOpen(true)} inspectVending={vendingOpen} />
+        <Hero
+          onOpenTerminal={() => {
+            clearOverlay()
+            setTerminalOpen(true)
+          }}
+          inspectBusy={overlayBusy}
+          tourActive={tourActive}
+          onToggleTour={toggleTour}
+          onInspectBillboard={(id) => openInspect(id, false)}
+        />
         <About />
         <Journey />
         <Projects />
@@ -163,13 +247,26 @@ export default function App() {
 
       <Footer />
 
+      <BillboardInspectOverlay
+        activeInspect={activeInspect}
+        onClose={() => setActiveInspect(null)}
+        onNavigate={navigateToSection}
+        tourActive={tourActive}
+        tourLabel={tourLabel}
+        onStopTour={stopTour}
+      />
+
       <VendingMachine
         open={vendingOpen}
-        onToggle={() => setVendingOpen((v) => !v)}
-        onClose={() => setVendingOpen(false)}
+        hideTrigger={activeInspect === 'devlab' || activeInspect === 'anime' || tourActive}
+        onToggle={() => openInspect('vending', true)}
+        onClose={() => setActiveInspect(null)}
         weather={weather}
         onCycleWeather={cycleWeather}
-        onOpenTerminal={() => setTerminalOpen(true)}
+        onOpenTerminal={() => {
+          clearOverlay()
+          setTerminalOpen(true)
+        }}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
       />

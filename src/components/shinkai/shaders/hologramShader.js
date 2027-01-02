@@ -51,6 +51,7 @@ export const hologramFaceFragmentShader = /* glsl */ `
   uniform sampler2D uMap;
   uniform vec3 uAccent;
   uniform float uPhase;
+  uniform float uBoost;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vViewDir;
@@ -66,23 +67,24 @@ export const hologramFaceFragmentShader = /* glsl */ `
     float tearActive = step(0.972, hash11(slot));
     float tearBand = smoothstep(0.04, 0.0, abs(vUv.y - hash11(slot + 1.7)));
     vec2 uv = vUv;
-    uv.x += tearActive * tearBand * (hash11(slot + 5.3) - 0.5) * 0.020;
+    uv.x += tearActive * tearBand * (hash11(slot + 5.3) - 0.5) * (0.020 + uBoost * 0.010);
 
     // Subtle RGB chromatic edge split during tear or at grazing angles
     float fresnel = pow(1.0 - abs(dot(vNormal, vViewDir)), 3.0);
-    float ca = 0.0012 + tearActive * tearBand * 0.004 + fresnel * 0.0016;
+    float ca = 0.0012 + tearActive * tearBand * 0.004 + fresnel * 0.0016 + uBoost * 0.0008;
     float r = texture2D(uMap, uv + vec2(ca, 0.0)).r;
     vec4 base = texture2D(uMap, uv);
     float b = texture2D(uMap, uv - vec2(ca, 0.0)).b;
 
-    vec3 col = vec3(r, base.g, b) * 0.96;
+    vec3 col = vec3(r, base.g, b) * (0.96 + uBoost * 0.16);
 
     // Animated scanlines + subtle digital UI refresh sweep bar
-    float scan = 0.94 + 0.06 * sin(vUv.y * 250.0 - t * 6.5);
-    float refreshBar = smoothstep(0.075, 0.0, abs(fract(vUv.y - t * 0.17) - 0.5));
+    float scanSpeed = 6.5 + uBoost * 5.0;
+    float scan = (0.94 - uBoost * 0.03) + (0.06 + uBoost * 0.03) * sin(vUv.y * 250.0 - t * scanSpeed);
+    float refreshBar = smoothstep(0.075 + uBoost * 0.035, 0.0, abs(fract(vUv.y - t * (0.17 + uBoost * 0.14)) - 0.5));
     float flick = hash11(floor(t * 11.0)) > 0.972 ? 0.88 : 1.0;
 
-    col = col * scan * flick + uAccent * refreshBar * 0.06 * base.a;
+    col = col * scan * flick + uAccent * refreshBar * (0.06 + uBoost * 0.14) * base.a;
     float alpha = base.a * (0.97 + 0.03 * scan) * flick;
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(col, alpha);

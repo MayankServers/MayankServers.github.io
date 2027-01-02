@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { ambientAudio } from '../../utils/ambientAudio.js'
 import {
   TRAIN_DIMS,
   buildBulletNoseGeometry,
@@ -607,11 +608,13 @@ function MetroCar({
   )
 }
 
-export default function MetroTrain({ position = [0, 1.4, -27] }) {
+export default function MetroTrain({ position = [0, 1.4, -27], cameraFxRef }) {
   const trainRef = useRef()
   const sleepersRef = useRef()
   const wheelRefs = useRef([])
   const lastXRef = useRef(-6)
+  const prevMidXRef = useRef(12)
+  const passCooldownRef = useRef(0)
   const wheelAngleRef = useRef(0)
 
   const registerWheel = (el) => {
@@ -748,15 +751,33 @@ export default function MetroTrain({ position = [0, 1.4, -27] }) {
     }
   }, [geos, bodyTex, concreteTex, destTex, mats, headlightBeamMat])
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!trainRef.current) return
+    const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
-    // Calm cinematic horizontal sweep; 8 cars span across entire central viaduct behind DEV.LAB & ANIME 129+
-    const cycle = (t * 0.004 + 0.62) % 1
+    // Brisk elevated express sweep (~14.7s full loop; 8 cars glide smoothly behind DEV.LAB & ANIME 129+)
+    const cycle = (t * 0.068 + 0.55) % 1
     const nextX = -68 + cycle * 136
     let dx = nextX - lastXRef.current
     if (dx < -40) dx = 0 // loop wrap reset
     lastXRef.current = nextX
+
+    const halfTrainLen = ((CAR_COUNT - 1) * TRAIN_DIMS.carPitch) * 0.5
+    const midX = nextX - halfTrainLen
+    if (cameraFxRef?.current) {
+      cameraFxRef.current.trainLeadX = nextX
+      cameraFxRef.current.trainMidX = midX
+    }
+
+    passCooldownRef.current = Math.max(0, passCooldownRef.current - dt)
+    if (prevMidXRef.current < 0 && midX >= 0 && passCooldownRef.current <= 0) {
+      passCooldownRef.current = 3.2
+      ambientAudio.playTrainPass({ panStart: -0.82, panEnd: 0.82, duration: 2.5 })
+      if (cameraFxRef?.current) {
+        cameraFxRef.current.shake = Math.max(cameraFxRef.current.shake || 0, 1.0)
+      }
+    }
+    prevMidXRef.current = midX
 
     trainRef.current.position.x = nextX
     // Subtle realistic suspension micro-heave & rail-joint roll
@@ -877,6 +898,21 @@ export default function MetroTrain({ position = [0, 1.4, -27] }) {
 
       {/* Realistic Futuristic Japanese Elevated Bullet Metro */}
       <group ref={trainRef} position={[-6, TRAIN_DIMS.railTopY, 0]}>
+        {/* Traveling warm amber illumination washing DEV.LAB, ANIME 129+, parapet & wet puddles (no shadows) */}
+        <pointLight
+          position={[-2.0, 1.7, 4.4]}
+          color="#ff9b3d"
+          intensity={24}
+          distance={26}
+          decay={1.65}
+        />
+        <pointLight
+          position={[-16.0, 1.5, 4.2]}
+          color="#ffb463"
+          intensity={16}
+          distance={24}
+          decay={1.7}
+        />
         {Array.from({ length: CAR_COUNT }, (_, i) => (
           <MetroCar
             key={i}

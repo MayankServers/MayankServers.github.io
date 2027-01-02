@@ -186,7 +186,7 @@ function HeroSkylineNeonSigns({ glowTex }) {
   )
 }
 
-export default function SkylineAndTrain({ weather, lightningRef }) {
+export default function SkylineAndTrain({ weather, lightningRef, cameraFxRef }) {
   const trafficRef = useRef()
   const flyersRef = useRef()
 
@@ -313,7 +313,7 @@ export default function SkylineAndTrain({ weather, lightningRef }) {
       <HeroSkylineNeonSigns glowTex={glowTex} />
 
       {/* Aerodynamic Neo Delhi 2099 bullet metro & viaduct aligned cleanly behind billboards */}
-      <MetroTrain position={[0, 2.15, -27]} />
+      <MetroTrain position={[0, 2.15, -27]} cameraFxRef={cameraFxRef} />
 
       {/* Distant traffic light trails & cruising aerial spinners */}
       <instancedMesh ref={trafficRef} args={[null, null, TRAFFIC_COUNT]} frustumCulled={false}>

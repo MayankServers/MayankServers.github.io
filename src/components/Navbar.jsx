@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Github, Mail, MessageCircle, Menu, X, Terminal, CloudRain, Sun, CloudLightning, Volume2, VolumeX,
+  Github, Mail, MessageCircle, Menu, X, Terminal, CloudRain, Sun, CloudLightning, Volume2, VolumeX, Film, Square,
 } from 'lucide-react'
 import { profile } from '../data/content.js'
 import { ambientAudio } from '../utils/ambientAudio.js'
@@ -37,6 +37,9 @@ export default function Navbar({
   onOpenTerminal,
   soundOn,
   onToggleSound,
+  tourActive = false,
+  onToggleTour,
+  onClearOverlay,
 }) {
   const [scrolled, setScrolled] = useState(false)
   const [scrollProg, setScrollProg] = useState(0)
@@ -116,7 +119,14 @@ export default function Navbar({
         />
       </div>
       <nav className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-5" aria-label="Main navigation">
-        <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
+        <a
+          href="#home"
+          className="flex shrink-0 items-center gap-2.5"
+          onClick={() => {
+            onClearOverlay?.()
+            setOpen(false)
+          }}
+        >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff7a59] to-[#ffd180] font-display text-base font-bold text-[#101829] shadow-[0_0_20px_rgba(255,122,89,0.4)]">
             M
           </span>
@@ -135,7 +145,10 @@ export default function Navbar({
             <li key={l.href}>
               <a
                 href={l.href}
-                onClick={() => ambientAudio.playUiClick(620)}
+                onClick={() => {
+                  onClearOverlay?.()
+                  ambientAudio.playUiClick(620)
+                }}
                 className={`relative rounded-lg px-3 py-1.5 text-[13px] transition-colors duration-200 ${
                   active === l.href.slice(1) ? 'text-white' : 'text-[#d7e5f8]/70 hover:text-white'
                 }`}
@@ -184,6 +197,24 @@ export default function Navbar({
           >
             <WeatherIcon size={13} className={weather === 'dusk' ? 'text-[#ffd180]' : 'text-[#67d5ff]'} />
             <span className="hidden sm:inline">{weather}</span>
+          </button>
+
+          {/* Cinematic 15s Tour toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              ambientAudio.playUiClick(650)
+              onToggleTour?.()
+            }}
+            aria-label={tourActive ? 'Skip camera tour' : 'Watch 15-second camera tour'}
+            title={tourActive ? 'Skip Camera Tour (Esc / T)' : 'Watch 15s Camera Tour (T)'}
+            className={`rounded-xl border p-2 transition-all ${
+              tourActive
+                ? 'border-[#ff762e]/60 bg-[#ff762e]/20 text-[#ffb86c]'
+                : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/80 hover:border-[#00e5ff]/55 hover:text-[#7ceeff]'
+            }`}
+          >
+            {tourActive ? <Square size={14} className="fill-current" /> : <Film size={15} />}
           </button>
 
           {/* Terminal trigger */}

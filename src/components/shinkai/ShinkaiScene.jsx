@@ -91,10 +91,28 @@ function LightningController({ weather, lightningRef }) {
   return null
 }
 
-function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, onInspectVending }) {
+function ShinkaiWorld({
+  quality,
+  pointerRef,
+  weather,
+  active,
+  activeInspect,
+  onInspectVending,
+  onInspectBillboard,
+  tourActive,
+  onTourEnd,
+  onTourLabel,
+}) {
   const lightningRef = useRef(0)
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
+  const cameraFxRef = useRef({
+    shake: 0,
+    pulse: 0,
+    trainLeadX: -20,
+    trainMidX: -36,
+    tourProgress: 0,
+  })
 
   const fogColor = weather === 'storm' ? '#050612' : weather === 'drizzle' ? '#09071a' : '#0b081b'
   const fogDensity = weather === 'storm' ? 0.0205 : weather === 'drizzle' ? 0.0172 : 0.0148
@@ -231,24 +249,36 @@ function ShinkaiWorld({ quality, pointerRef, weather, active, inspectVending, on
         quality={quality}
         weather={weather}
         lightningRef={lightningRef}
+        activeInspect={activeInspect}
         onInspectVending={onInspectVending}
+        onInspectBillboard={onInspectBillboard}
       />
       <SkylineAndTrain
         weather={weather}
         fogColor={fogColor}
         fogDensity={fogDensity}
         lightningRef={lightningRef}
+        cameraFxRef={cameraFxRef}
       />
       <SkyAnimations quality={quality} weather={weather} />
       <WeatherEffects quality={quality} weather={weather} scrollVelRef={scrollVelRef} />
-      <CompanionDrone pointerRef={pointerRef} active={active} inspectVending={inspectVending} />
+      <CompanionDrone
+        pointerRef={pointerRef}
+        active={active}
+        activeInspect={activeInspect}
+        tourActive={tourActive}
+      />
       <CameraRig
         pointerRef={pointerRef}
         scrollVelRef={scrollVelRef}
         active={active}
-        inspectVending={inspectVending}
+        activeInspect={activeInspect}
+        tourActive={tourActive}
+        onTourEnd={onTourEnd}
+        onTourLabel={onTourLabel}
+        cameraFxRef={cameraFxRef}
       />
-      <PostProcessing quality={quality} />
+      <PostProcessing quality={quality} cameraFxRef={cameraFxRef} />
     </>
   )
 }
@@ -287,8 +317,12 @@ export default function ShinkaiScene({
   pointerRef,
   weather,
   quality = 'high',
-  inspectVending = false,
+  activeInspect = null,
   onInspectVending,
+  onInspectBillboard,
+  tourActive = false,
+  onTourEnd,
+  onTourLabel,
 }) {
   const reduced = usePrefersReducedMotion()
   const visible = usePageVisible()
@@ -314,7 +348,7 @@ export default function ShinkaiScene({
       >
         <Canvas
           shadows="soft"
-          camera={{ position: [0.4, 2.35, 6.2], fov: 46, near: 0.1, far: 240 }}
+          camera={{ position: [0.85, 3.65, 3.9], fov: 43.5, near: 0.1, far: 240 }}
           dpr={dpr}
           frameloop={active ? 'always' : 'never'}
           resize={{ scroll: true, debounce: 0 }}
@@ -346,8 +380,12 @@ export default function ShinkaiScene({
               pointerRef={pointerRef}
               weather={weather}
               active={active}
-              inspectVending={inspectVending}
+              activeInspect={activeInspect}
               onInspectVending={onInspectVending}
+              onInspectBillboard={onInspectBillboard}
+              tourActive={tourActive}
+              onTourEnd={onTourEnd}
+              onTourLabel={onTourLabel}
             />
           </Suspense>
         </Canvas>

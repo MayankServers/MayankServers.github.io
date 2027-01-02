@@ -4,7 +4,7 @@ import * as THREE from 'three'
 
 // Miniature Shinkai scout drone that glides smoothly toward the cursor, banks into turns,
 // and casts a soft dynamic spotlight across the rooftop floor and props.
-export default function CompanionDrone({ pointerRef, active, inspectVending = false }) {
+export default function CompanionDrone({ pointerRef, active, activeInspect = null, tourActive = false }) {
   const { scene } = useThree()
   const groupRef = useRef()
   const ringRef = useRef()
@@ -36,9 +36,43 @@ export default function CompanionDrone({ pointerRef, active, inspectVending = fa
     const px = pointerRef?.current?.x || 0
     const py = pointerRef?.current?.y || 0
 
-    const targetX = inspectVending ? 5.6 + Math.sin(t * 0.7) * 0.25 : -1.15 + px * 3.8 + Math.sin(t * 0.7) * 0.30
-    const targetY = inspectVending ? 2.65 + Math.sin(t * 1.4) * 0.12 : 3.65 - py * 1.45 + Math.sin(t * 1.4) * 0.16
-    const targetZ = inspectVending ? -5.0 + Math.cos(t * 0.6) * 0.2 : -0.4 + Math.cos(t * 0.5) * 0.30
+    let targetX = -1.15 + px * 3.8 + Math.sin(t * 0.7) * 0.30
+    let targetY = 3.65 - py * 1.45 + Math.sin(t * 1.4) * 0.16
+    let targetZ = -0.4 + Math.cos(t * 0.5) * 0.30
+    let spotAimX = targetX + px * 2.4
+    let spotAimY = 0.0
+    let spotAimZ = -2.4 - py * 3.4
+
+    if (activeInspect === 'vending') {
+      targetX = 5.6 + Math.sin(t * 0.7) * 0.25
+      targetY = 2.65 + Math.sin(t * 1.4) * 0.12
+      targetZ = -5.0 + Math.cos(t * 0.6) * 0.2
+      spotAimX = 7.4
+      spotAimY = 0.8
+      spotAimZ = -6.2
+    } else if (activeInspect === 'devlab') {
+      // Hover politely left-high so DEV.LAB face remains fully unobstructed
+      targetX = -0.85 + Math.sin(t * 0.65) * 0.18
+      targetY = 3.85 + Math.sin(t * 1.3) * 0.12
+      targetZ = -7.6 + Math.cos(t * 0.55) * 0.16
+      spotAimX = 1.55
+      spotAimY = 2.8
+      spotAimZ = -9.85
+    } else if (activeInspect === 'anime') {
+      // Hover right-high beside ANIME 129+ billboard
+      targetX = 8.05 + Math.sin(t * 0.65) * 0.18
+      targetY = 3.75 + Math.sin(t * 1.3) * 0.12
+      targetZ = -7.2 + Math.cos(t * 0.55) * 0.16
+      spotAimX = 5.55
+      spotAimY = 2.7
+      spotAimZ = -9.25
+    } else if (tourActive) {
+      targetX = -0.95 + Math.sin(t * 0.45) * 0.55
+      targetY = 3.45 + Math.sin(t * 0.9) * 0.22
+      targetZ = -4.2 + Math.cos(t * 0.4) * 0.45
+      spotAimX = targetX + Math.sin(t * 0.6) * 1.4
+      spotAimZ = -6.2
+    }
 
     const prevX = pos.current.x
     pos.current.x = THREE.MathUtils.damp(pos.current.x, targetX, 3.0, dt)
@@ -52,11 +86,12 @@ export default function CompanionDrone({ pointerRef, active, inspectVending = fa
     groupRef.current.rotation.x = THREE.MathUtils.damp(groupRef.current.rotation.x, py * 0.18 + 0.08, 4, dt)
 
     // Sweep spotlight target across rooftop tar-gravel, cables, grates, and props
-    const groundX = THREE.MathUtils.clamp(pos.current.x + px * 2.4, -9.5, 9.5)
-    const groundZ = THREE.MathUtils.clamp(-2.4 - py * 3.4, -8.5, 2.2)
+    const groundX = THREE.MathUtils.clamp(spotAimX, -9.5, 9.5)
+    const groundZ = THREE.MathUtils.clamp(spotAimZ, -10.0, 2.2)
     targetPos.current.x = THREE.MathUtils.damp(targetPos.current.x, groundX, 4.5, dt)
+    targetPos.current.y = THREE.MathUtils.damp(targetPos.current.y, spotAimY, 4.5, dt)
     targetPos.current.z = THREE.MathUtils.damp(targetPos.current.z, groundZ, 4.5, dt)
-    spotTarget.position.set(targetPos.current.x, 0.0, targetPos.current.z)
+    spotTarget.position.set(targetPos.current.x, targetPos.current.y, targetPos.current.z)
 
     // Align subtle volumetric cone toward the ground target
     if (coneRef.current) {

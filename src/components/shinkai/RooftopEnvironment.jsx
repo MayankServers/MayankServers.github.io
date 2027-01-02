@@ -274,16 +274,42 @@ function HoloSign({
   legDrop = 2.6,
   rearBrace = true,
   haloTex,
+  inspectId = null,
+  isActive = false,
+  onActivate,
 }) {
   const [w, h] = size
   const frameT = 0.048
   const frameD = 0.11
+  const hoverRef = useRef(false)
+  const boostRef = useRef(0)
+  const haloMatRef = useRef()
+  const borderMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: variant === 'anime' ? '#00e5ff' : '#ffb86c',
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [variant]
+  )
+  useEffect(() => () => borderMat.dispose(), [borderMat])
 
   const tex = useMemo(
     () => createHoloSignTexture(title, subtitle, accent, secondary, variant),
     [title, subtitle, accent, secondary, variant]
   )
   useEffect(() => () => tex.dispose(), [tex])
+
+  useEffect(() => {
+    return () => {
+      if (hoverRef.current) {
+        document.body.style.cursor = 'auto'
+      }
+    }
+  }, [])
 
   const backUniforms = useMemo(
     () => ({
@@ -302,6 +328,7 @@ function HoloSign({
       uMap: { value: tex },
       uAccent: { value: new THREE.Color(accent) },
       uPhase: { value: phase },
+      uBoost: { value: 0 },
     }),
     [tex, accent, phase]
   )
@@ -309,16 +336,57 @@ function HoloSign({
   const lampGlow = useMemo(() => new THREE.Color(accent).multiplyScalar(1.48), [accent])
   const secondaryGlow = useMemo(() => new THREE.Color(secondary).multiplyScalar(1.44), [secondary])
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
     backUniforms.uTime.value = t
     faceUniforms.uTime.value = t
+
+    const targetBoost = isActive ? 1.0 : hoverRef.current ? 0.55 : 0.0
+    boostRef.current = THREE.MathUtils.damp(boostRef.current, targetBoost, 7.0, dt)
+    const b = boostRef.current
+    faceUniforms.uBoost.value = b
+    backUniforms.uOpacity.value = 0.10 + b * 0.16
+    if (haloMatRef.current) {
+      const baseOp = variant === 'anime' ? 0.14 : 0.12
+      haloMatRef.current.opacity = baseOp + b * (0.14 + Math.sin(t * 3.8) * 0.025)
+    }
+    borderMat.opacity = b * (0.76 + Math.sin(t * 4.5) * 0.16)
   })
 
   const legXs = [-w * 0.36, w * 0.36]
+  const interactive = Boolean(inspectId && onActivate)
 
   return (
-    <group position={position} rotation={rotation}>
+    <group
+      position={position}
+      rotation={rotation}
+      onClick={
+        interactive
+          ? (e) => {
+              e.stopPropagation()
+              onActivate(inspectId)
+            }
+          : undefined
+      }
+      onPointerOver={
+        interactive
+          ? (e) => {
+              e.stopPropagation()
+              hoverRef.current = true
+              document.body.style.cursor = 'pointer'
+            }
+          : undefined
+      }
+      onPointerOut={
+        interactive
+          ? () => {
+              hoverRef.current = false
+              document.body.style.cursor = 'auto'
+            }
+          : undefined
+      }
+    >
       {/* Recessed physical steel billboard cabinet */}
       <mesh position={[0, 0, -0.11]} castShadow receiveShadow>
         <boxGeometry args={[w + frameT * 1.4, h + frameT * 1.4, 0.12]} />
@@ -427,6 +495,7 @@ function HoloSign({
         <mesh position={[0, 0, -0.22]}>
           <planeGeometry args={[w * 1.85, h * 1.9]} />
           <meshBasicMaterial
+            ref={haloMatRef}
             map={haloTex}
             color={accent}
             transparent
@@ -435,6 +504,24 @@ function HoloSign({
             blending={THREE.AdditiveBlending}
           />
         </mesh>
+      )}
+
+      {/* Interactive hover / active inspect perimeter edge glow (clean frame, no diagonal across art) */}
+      {interactive && (
+        <group position={[0, 0, 0.072]}>
+          <mesh position={[0, h / 2 + 0.068, 0]} material={borderMat}>
+            <boxGeometry args={[w + 0.16, 0.026, 0.018]} />
+          </mesh>
+          <mesh position={[0, -h / 2 - 0.068, 0]} material={borderMat}>
+            <boxGeometry args={[w + 0.16, 0.026, 0.018]} />
+          </mesh>
+          <mesh position={[-w / 2 - 0.068, 0, 0]} material={borderMat}>
+            <boxGeometry args={[0.026, h + 0.16, 0.018]} />
+          </mesh>
+          <mesh position={[w / 2 + 0.068, 0, 0]} material={borderMat}>
+            <boxGeometry args={[0.026, h + 0.16, 0.018]} />
+          </mesh>
+        </group>
       )}
 
       {/* Holographic backing glow panel */}
@@ -498,7 +585,14 @@ function SteamPlume({ position, color = '#d884d8', scale = 1, tex, speed = 0.24,
   )
 }
 
-export default function RooftopEnvironment({ quality = 'high', weather, lightningRef, onInspectVending }) {
+export default function RooftopEnvironment({
+  quality = 'high',
+  weather,
+  lightningRef,
+  activeInspect = null,
+  onInspectVending,
+  onInspectBillboard,
+}) {
   const concreteMaps = useMemo(() => createTarGravelMaps(), [])
   const rippleDistortTex = useMemo(() => createPuddleRippleNormalMap(), [])
   const wallMaps = useMemo(() => createWallPanelMaps(), [])
@@ -1059,6 +1153,9 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         phase={0.4}
         legDrop={2.38}
         haloTex={haloTex}
+        inspectId="devlab"
+        isActive={activeInspect === 'devlab'}
+        onActivate={onInspectBillboard}
       />
       <pointLight position={[1.55, 2.75, -8.25]} color="#ff762e" intensity={10.5} distance={11.0} decay={2} />
 
@@ -1075,6 +1172,9 @@ export default function RooftopEnvironment({ quality = 'high', weather, lightnin
         phase={2.9}
         legDrop={2.15}
         haloTex={haloTex}
+        inspectId="anime"
+        isActive={activeInspect === 'anime'}
+        onActivate={onInspectBillboard}
       />
       <pointLight position={[5.35, 2.55, -7.8]} color="#00e5ff" intensity={11.5} distance={11.0} decay={2} />
 

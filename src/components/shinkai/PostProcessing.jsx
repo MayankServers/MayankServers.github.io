@@ -7,11 +7,12 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
-// Subtle cinema split-tone grading (cool indigo-purple shadows, warm sunset highlights) + multiplicative vignette.
+// Subtle cinema split-tone grading (cool indigo-purple shadows, warm sunset highlights) + chromatic transition pulse + vignette.
 const CinemaVignetteShader = {
   uniforms: {
     tDiffuse: { value: null },
     uStrength: { value: 0.34 },
+    uPulse: { value: 0.0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -23,10 +24,18 @@ const CinemaVignetteShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uStrength;
+    uniform float uPulse;
     varying vec2 vUv;
     void main() {
+      vec2 center = vUv - 0.5;
+      float dist = length(center) * 1.414;
+      // Subtle radial chromatic edge pulse only during fast transitions / train flyby peak
+      float ca = uPulse * 0.0045 * smoothstep(0.15, 1.25, dist);
+      vec2 caOff = center * ca;
+      float r = texture2D(tDiffuse, vUv + caOff).r;
       vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 col = texel.rgb;
+      float b = texture2D(tDiffuse, vUv - caOff).b;
+      vec3 col = vec3(r, texel.g, b);
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // Deep gritty cyberpunk split-tone: rich indigo shadows, warm sunset orange highlights, crisp contrast
       vec3 shadowTint = vec3(0.88, 0.89, 1.06);
@@ -35,9 +44,8 @@ const CinemaVignetteShader = {
       col = max(vec3(0.0), mix(vec3(lum), col, 1.09));
       // Gentle filmic toe darkening to prevent milky washed-out shadows
       col = pow(max(col, vec3(0.0)), vec3(1.04));
-      float dist = length(vUv - 0.5) * 1.414;
       float vig = smoothstep(0.60, 1.42, dist);
-      col *= 1.0 - vig * uStrength;
+      col *= 1.0 - vig * (uStrength + uPulse * 0.08);
       gl_FragColor = vec4(col, texel.a);
     }
   `,
@@ -47,7 +55,7 @@ const CinemaVignetteShader = {
  * Linear HDR EffectComposer pipeline:
  * RenderPass -> Controlled UnrealBloomPass (crisp neon glow without clipping) -> Grade+Vignette -> OutputPass (ACES + sRGB).
  */
-export default function PostProcessing({ quality }) {
+export default function PostProcessing({ quality, cameraFxRef }) {
   const { gl, scene, camera, size } = useThree()
 
   const pipeline = useMemo(() => {
@@ -105,6 +113,11 @@ export default function PostProcessing({ quality }) {
   }, [pipeline])
 
   useFrame(() => {
+    const fx = cameraFxRef?.current
+    if (fx) {
+      const shakeBoost = (fx.shake || 0) * 0.45
+      pipeline.vignettePass.uniforms.uPulse.value = Math.min(1.0, (fx.pulse || 0) + shakeBoost)
+    }
     pipeline.composer.render()
   }, 1)
 

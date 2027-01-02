@@ -12,7 +12,7 @@ const ZONES = [
   { id: 'contact', code: '08', label: 'TOWER' },
 ]
 
-export default function ZoneRail() {
+export default function ZoneRail({ onClearOverlay }) {
   const [active, setActive] = useState('home')
 
   useEffect(() => {
@@ -40,7 +40,10 @@ export default function ZoneRail() {
           <a
             key={z.id}
             href={`#${z.id}`}
-            onClick={() => ambientAudio.playUiClick(isActive ? 500 : 660)}
+            onClick={() => {
+              onClearOverlay?.()
+              ambientAudio.playUiClick(isActive ? 500 : 660)
+            }}
             className="group flex items-center gap-2.5 py-0.5 text-right"
           >
             <span

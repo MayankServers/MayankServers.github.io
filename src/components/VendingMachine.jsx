@@ -35,6 +35,7 @@ export default function VendingMachine({
   onOpenTerminal,
   soundOn,
   onToggleSound,
+  hideTrigger = false,
 }) {
   const [dispensed, setDispensed] = useState(null)
   const [loadingPick, setLoadingPick] = useState(false)
@@ -245,24 +246,26 @@ export default function VendingMachine({
         )}
       </AnimatePresence>
 
-      <button
-        type="button"
-        onClick={() => {
-          ambientAudio.playUiClick(520)
-          onToggle?.()
-        }}
-        className={`vending-pill dusk-panel group flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium shadow-[0_12px_36px_rgba(0,0,0,0.45)] transition-all hover:border-[#ff7a59]/75 hover:text-[#ffd180] ${
-          open ? 'border-[#ff7a59]/80 text-[#ffd180]' : 'border-white/15 text-white'
-        }`}
-        aria-expanded={open}
-        aria-label="Inspect rooftop vending machine (Press E)"
-      >
-        <CupSoda size={14} className="text-[#ff7a59] transition-transform group-hover:rotate-12" />
-        <span className="hidden sm:inline">{open ? 'Exit Inspect' : 'Inspect Vending'}</span>
-        <kbd className="rounded border border-white/15 bg-white/8 px-1.5 py-0.5 font-mono text-[10px] text-[#ffd180]">
-          E
-        </kbd>
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={() => {
+            ambientAudio.playUiClick(520)
+            onToggle?.()
+          }}
+          className={`vending-pill dusk-panel group flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium shadow-[0_12px_36px_rgba(0,0,0,0.45)] transition-all hover:border-[#ff7a59]/75 hover:text-[#ffd180] ${
+            open ? 'border-[#ff7a59]/80 text-[#ffd180]' : 'border-white/15 text-white'
+          }`}
+          aria-expanded={open}
+          aria-label="Inspect rooftop vending machine (Press E)"
+        >
+          <CupSoda size={14} className="text-[#ff7a59] transition-transform group-hover:rotate-12" />
+          <span className="hidden sm:inline">{open ? 'Exit Inspect' : 'Inspect Vending'}</span>
+          <kbd className="rounded border border-white/15 bg-white/8 px-1.5 py-0.5 font-mono text-[10px] text-[#ffd180]">
+            E
+          </kbd>
+        </button>
+      )}
     </div>
   )
 }

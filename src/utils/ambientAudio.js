@@ -206,6 +206,63 @@ class AmbientAudioEngine {
       /* ignore */
     }
   }
+
+  // Doppler-inspired stereo train pass whoosh reusing the cached pink-noise buffer.
+  playTrainPass({ panStart = -0.82, panEnd = 0.82, duration = 2.6 } = {}) {
+    if (!this.enabled || !this.initialized || !this.noiseBuffer) return
+    const vol = Math.max(0.15, this.volumes.hum * 0.7 + this.volumes.rain * 0.3)
+    try {
+      const now = this.ctx.currentTime
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      src.loop = true
+
+      // Bandpass Doppler pitch shift (approach -> peak -> recede)
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.Q.value = 1.6
+      bp.frequency.setValueAtTime(340, now)
+      bp.frequency.exponentialRampToValueAtTime(860, now + duration * 0.42)
+      bp.frequency.exponentialRampToValueAtTime(210, now + duration)
+
+      // Subtle low rail rumble layer
+      const rumble = this.ctx.createBiquadFilter()
+      rumble.type = 'lowpass'
+      rumble.frequency.setValueAtTime(140, now)
+
+      const gain = this.ctx.createGain()
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.linearRampToValueAtTime(0.32 * vol, now + duration * 0.38)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+
+      const rumbleGain = this.ctx.createGain()
+      rumbleGain.gain.setValueAtTime(0.0001, now)
+      rumbleGain.gain.linearRampToValueAtTime(0.24 * vol, now + duration * 0.42)
+      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+
+      const panner = typeof this.ctx.createStereoPanner === 'function' ? this.ctx.createStereoPanner() : null
+      if (panner) {
+        panner.pan.setValueAtTime(panStart, now)
+        panner.pan.linearRampToValueAtTime(panEnd, now + duration)
+      }
+
+      const outNode = panner || this.master
+      if (panner) panner.connect(this.master)
+
+      src.connect(bp)
+      bp.connect(gain)
+      gain.connect(outNode)
+
+      src.connect(rumble)
+      rumble.connect(rumbleGain)
+      rumbleGain.connect(outNode)
+
+      src.start(now)
+      src.stop(now + duration + 0.08)
+    } catch {
+      /* ignore audio scheduling errors */
+    }
+  }
 }
 
 export const ambientAudio = new AmbientAudioEngine()
