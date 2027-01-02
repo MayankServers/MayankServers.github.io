@@ -150,7 +150,8 @@ export default function BillboardInspectOverlay({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto fixed bottom-5 left-4 z-40 max-h-[72dvh] w-[min(92vw,420px)] overflow-y-auto rounded-2xl border border-[#00e5ff]/40 bg-[#07101f]/88 p-4 shadow-[0_18px_54px_rgba(0,0,0,0.65),0_0_28px_rgba(0,229,255,0.16)] backdrop-blur-xl sm:bottom-6 sm:left-6 sm:p-5"
+            data-lenis-prevent
+            className="pointer-events-auto fixed bottom-5 left-4 z-40 max-h-[72dvh] w-[min(92vw,420px)] overflow-y-auto overscroll-contain rounded-2xl border border-[#00e5ff]/40 bg-[#07101f]/88 p-4 shadow-[0_18px_54px_rgba(0,0,0,0.65),0_0_28px_rgba(0,229,255,0.16)] backdrop-blur-xl sm:bottom-6 sm:left-6 sm:p-5"
             aria-label="DEV.LAB interactive billboard preview"
           >
             {/* Subtle cyan scanline texture */}
@@ -324,7 +325,8 @@ export default function BillboardInspectOverlay({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto fixed bottom-5 left-4 z-40 max-h-[74dvh] w-[min(92vw,420px)] overflow-y-auto rounded-2xl border border-[#00e5ff]/45 bg-[#090d22]/88 p-4 shadow-[0_18px_54px_rgba(0,0,0,0.68),0_0_28px_rgba(255,32,200,0.18)] backdrop-blur-xl sm:bottom-6 sm:left-6 sm:p-5"
+            data-lenis-prevent
+            className="pointer-events-auto fixed bottom-5 left-4 z-40 max-h-[74dvh] w-[min(92vw,420px)] overflow-y-auto overscroll-contain rounded-2xl border border-[#00e5ff]/45 bg-[#090d22]/88 p-4 shadow-[0_18px_54px_rgba(0,0,0,0.68),0_0_28px_rgba(255,32,200,0.18)] backdrop-blur-xl sm:bottom-6 sm:left-6 sm:p-5"
             aria-label="ANIME 129+ interactive billboard showcase"
           >
             <div

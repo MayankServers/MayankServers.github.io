@@ -27,22 +27,27 @@ const backdropFrag = /* glsl */ `
   uniform float uStorm;
   uniform float uDrizzle;
   uniform float uLightning;
+  uniform vec3 uTint;
+  uniform float uTintStrength;
   varying vec2 vUv;
 
   void main() {
     vec3 col = texture2D(uTex, vUv).rgb;
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 
-    // Weather atmosphere shift (preserves Dusk identically at uStorm=0, uDrizzle=0)
+    // Weather atmosphere shift (preserves Dusk identically at uStorm=0, uDrizzle=0, uTintStrength=0)
     float dim = clamp(uStorm * 0.72 + uDrizzle * 0.28, 0.0, 1.0);
     vec3 stormTint = mix(vec3(0.10, 0.12, 0.24), col * 0.42, smoothstep(0.18, 0.65, lum));
     col = mix(col, mix(col * vec3(0.76, 0.80, 1.06), stormTint, uStorm * 0.78), dim);
+
+    // Smooth non-destructive tinting for AUTO (IST) time-of-day phases & special drink pulses
+    col = mix(col, col * uTint * 1.12, clamp(uTintStrength, 0.0, 0.65));
 
     // Subtle living city neon twinkle on bright cyan/magenta/orange windows
     float twinkle = 0.96 + 0.04 * sin(uTime * 1.9 + vUv.x * 47.0 + vUv.y * 31.0);
     col *= mix(1.0, twinkle, smoothstep(0.45, 0.92, lum));
 
-    // Subtle lightning illumination flashing the upper cloud deck during Storm mode
+    // Subtle lightning illumination flashing the upper cloud deck during Storm mode / Storm Soda
     float cloudMask = smoothstep(0.42, 0.88, vUv.y);
     col += vec3(0.48, 0.56, 1.05) * uLightning * cloudMask * 0.68;
 
@@ -54,7 +59,7 @@ const backdropFrag = /* glsl */ `
  * Photorealistic Night City sunset & skyline backdrop plate matched 1:1 to camera frustum
  * with parallax bleed margin for cursor look-around and smooth scroll camera motion.
  */
-function CyberBackdrop({ weather, lightningRef }) {
+function CyberBackdrop({ weather, lightningRef, atmosphereRef }) {
   const tex = useMemo(() => {
     const loader = new THREE.TextureLoader()
     const t = loader.load(cyberBackdropUrl)
@@ -74,15 +79,24 @@ function CyberBackdrop({ weather, lightningRef }) {
       uStorm: { value: 0 },
       uDrizzle: { value: 0 },
       uLightning: { value: 0 },
+      uTint: { value: new THREE.Color('#ffffff') },
+      uTintStrength: { value: 0 },
     }),
     [tex]
   )
+  const tmpTint = useMemo(() => new THREE.Color('#ffffff'), [])
 
   useFrame((state) => {
+    const atmo = atmosphereRef?.current
     uniforms.uTime.value = state.clock.elapsedTime
-    uniforms.uStorm.value = THREE.MathUtils.lerp(uniforms.uStorm.value, weather === 'storm' ? 1.0 : 0.0, 0.04)
-    uniforms.uDrizzle.value = THREE.MathUtils.lerp(uniforms.uDrizzle.value, weather === 'drizzle' ? 1.0 : 0.0, 0.04)
+    uniforms.uStorm.value = THREE.MathUtils.lerp(uniforms.uStorm.value, atmo ? atmo.storm : weather === 'storm' ? 1.0 : 0.0, 0.035)
+    uniforms.uDrizzle.value = THREE.MathUtils.lerp(uniforms.uDrizzle.value, atmo ? atmo.drizzle : weather === 'drizzle' ? 1.0 : 0.0, 0.035)
     uniforms.uLightning.value = lightningRef?.current || 0
+    if (atmo) {
+      tmpTint.set(atmo.backdropTint || '#ffffff')
+      uniforms.uTint.value.lerp(tmpTint, 0.04)
+      uniforms.uTintStrength.value = THREE.MathUtils.lerp(uniforms.uTintStrength.value, atmo.backdropStrength || 0, 0.04)
+    }
   })
 
   return (
@@ -186,7 +200,7 @@ function HeroSkylineNeonSigns({ glowTex }) {
   )
 }
 
-export default function SkylineAndTrain({ weather, lightningRef, cameraFxRef }) {
+export default function SkylineAndTrain({ weather, lightningRef, cameraFxRef, atmosphereRef }) {
   const trafficRef = useRef()
   const flyersRef = useRef()
 
@@ -307,7 +321,7 @@ export default function SkylineAndTrain({ weather, lightningRef, cameraFxRef }) 
   return (
     <group>
       {/* Photorealistic weather-reactive Night City sunset & storm-cloud skyline backdrop */}
-      <CyberBackdrop weather={weather} lightningRef={lightningRef} />
+      <CyberBackdrop weather={weather} lightningRef={lightningRef} atmosphereRef={atmosphereRef} />
 
       {/* Real 3D hero landmark neon signs layered in depth over the skyline */}
       <HeroSkylineNeonSigns glowTex={glowTex} />

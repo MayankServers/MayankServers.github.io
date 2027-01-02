@@ -547,12 +547,12 @@ function MetroCar({
             <meshBasicMaterial color={colors.headLightSoft} toneMapped={false} />
           </mesh>
 
-          {/* Soft custom GLSL volumetric twin headlight beams slicing forward down the track */}
+          {/* Soft custom GLSL volumetric twin headlight beams slicing forward down the track (+X) */}
           {[-0.25, 0.25].map((hz) => (
             <mesh
               key={hz}
-              position={[6.35, 0.56, hz * 1.12]}
-              rotation={[0, 0, -Math.PI / 2 - 0.038]}
+              position={[6.35, 0.50, hz * 1.12]}
+              rotation={[0, 0, Math.PI / 2 - 0.038]}
               material={headlightBeamMat}
             >
               <coneGeometry args={[1.18, 9.6, 18, 1, true]} />

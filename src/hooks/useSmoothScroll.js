@@ -11,7 +11,24 @@ export default function useSmoothScroll() {
 
   useEffect(() => {
     if (reduced) return undefined
-    const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1 })
+    const lenis = new Lenis({
+      lerp: 0.09,
+      wheelMultiplier: 1,
+      prevent: (node) => {
+        let el = node
+        while (el && el !== document.body && el !== document.documentElement) {
+          if (el.hasAttribute?.('data-lenis-prevent')) return true
+          if (el.getAttribute?.('role') === 'dialog') return true
+          const style = window.getComputedStyle(el)
+          const oy = style?.overflowY
+          if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+            return true
+          }
+          el = el.parentElement
+        }
+        return false
+      },
+    })
     lenis.on('scroll', ScrollTrigger.update)
 
     const raf = (time) => lenis.raf(time * 1000)

@@ -12,6 +12,7 @@ import CameraRig from './CameraRig.jsx'
 import PostProcessing from './PostProcessing.jsx'
 import { usePageVisible, usePrefersReducedMotion } from '../../hooks/useEnvironment.js'
 import { ambientAudio } from '../../utils/ambientAudio.js'
+import { resolveAtmosphere } from '../../utils/istTime.js'
 
 function RendererSync({ quality, shadowLightRef }) {
   const { gl } = useThree()
@@ -40,7 +41,7 @@ function RendererSync({ quality, shadowLightRef }) {
   return null
 }
 
-function SkyDome({ weather, lightningRef }) {
+function SkyDome({ weather, lightningRef, atmosphereRef }) {
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
@@ -53,9 +54,10 @@ function SkyDome({ weather, lightningRef }) {
   )
 
   useFrame((state) => {
+    const atmo = atmosphereRef?.current
     uniforms.uTime.value = state.clock.elapsedTime
-    uniforms.uStorm.value = THREE.MathUtils.lerp(uniforms.uStorm.value, weather === 'storm' ? 1.0 : 0.0, 0.035)
-    uniforms.uDrizzle.value = THREE.MathUtils.lerp(uniforms.uDrizzle.value, weather === 'drizzle' ? 1.0 : 0.0, 0.035)
+    uniforms.uStorm.value = THREE.MathUtils.lerp(uniforms.uStorm.value, atmo ? atmo.storm : weather === 'storm' ? 1.0 : 0.0, 0.035)
+    uniforms.uDrizzle.value = THREE.MathUtils.lerp(uniforms.uDrizzle.value, atmo ? atmo.drizzle : weather === 'drizzle' ? 1.0 : 0.0, 0.035)
     uniforms.uLightning.value = lightningRef.current
   })
 
@@ -74,18 +76,82 @@ function SkyDome({ weather, lightningRef }) {
   )
 }
 
-function LightningController({ weather, lightningRef }) {
+function LightningController({ weather, lightningRef, cameraFxRef }) {
   const nextStrikeRef = useRef(4.5)
   useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05)
+    const fx = cameraFxRef?.current
+    // One-shot electric surge from STORM SODA / `thunder` command
+    if (fx?.stormLightningPulse > 0) {
+      lightningRef.current = Math.max(lightningRef.current, fx.stormLightningPulse)
+      fx.shake = Math.max(fx.shake || 0, 0.75)
+      fx.stormLightningPulse = 0
+      setTimeout(() => ambientAudio.playThunder(), 180)
+    }
+
     if (weather !== 'storm') {
-      lightningRef.current = THREE.MathUtils.lerp(lightningRef.current, 0, 0.15)
+      lightningRef.current = THREE.MathUtils.lerp(lightningRef.current, 0, Math.min(1, dt * 3.8))
       return
     }
-    lightningRef.current = Math.max(0, lightningRef.current - delta * 2.4)
+    lightningRef.current = Math.max(0, lightningRef.current - dt * 2.4)
     if (state.clock.elapsedTime >= nextStrikeRef.current) {
       lightningRef.current = 0.95
       nextStrikeRef.current = state.clock.elapsedTime + 6.5 + Math.random() * 8
       setTimeout(() => ambientAudio.playThunder(), 350 + Math.random() * 400)
+    }
+  })
+  return null
+}
+
+function AtmosphereController({ weather, atmosphereRef, hemiRef, moonRef, rimRef, fogRef, bgRef, gl }) {
+  const targetFog = useMemo(() => new THREE.Color('#0b081b'), [])
+  const targetSky = useMemo(() => new THREE.Color('#3c3e98'), [])
+  const targetGround = useMemo(() => new THREE.Color('#180d22'), [])
+  const targetMoon = useMemo(() => new THREE.Color('#7ea4f0'), [])
+  const targetRim = useMemo(() => new THREE.Color('#ff762e'), [])
+  const checkTimerRef = useRef(0)
+
+  // Refresh IST preset immediately when weather changes, and every 15s during AUTO (IST)
+  useEffect(() => {
+    atmosphereRef.current = resolveAtmosphere(weather)
+  }, [weather, atmosphereRef])
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    checkTimerRef.current += dt
+    if (weather === 'auto' && checkTimerRef.current > 15) {
+      checkTimerRef.current = 0
+      atmosphereRef.current = resolveAtmosphere('auto')
+    }
+    const atmo = atmosphereRef.current
+    if (!atmo) return
+    const k = Math.min(1, dt * 1.4)
+
+    targetFog.set(atmo.fogColor)
+    if (fogRef.current) {
+      fogRef.current.color.lerp(targetFog, k)
+      fogRef.current.density = THREE.MathUtils.lerp(fogRef.current.density, atmo.fogDensity, k)
+    }
+    if (bgRef.current) bgRef.current.lerp(targetFog, k)
+    if (hemiRef.current) {
+      targetSky.set(atmo.hemiSky)
+      targetGround.set(atmo.hemiGround)
+      hemiRef.current.color.lerp(targetSky, k)
+      hemiRef.current.groundColor.lerp(targetGround, k)
+      hemiRef.current.intensity = THREE.MathUtils.lerp(hemiRef.current.intensity, atmo.hemiInt, k)
+    }
+    if (moonRef.current) {
+      targetMoon.set(atmo.moonColor)
+      moonRef.current.color.lerp(targetMoon, k)
+      moonRef.current.intensity = THREE.MathUtils.lerp(moonRef.current.intensity, atmo.moonInt, k)
+    }
+    if (rimRef.current) {
+      targetRim.set(atmo.rimColor)
+      rimRef.current.color.lerp(targetRim, k)
+      rimRef.current.intensity = THREE.MathUtils.lerp(rimRef.current.intensity, atmo.rimInt, k)
+    }
+    if (gl) {
+      gl.toneMappingExposure = THREE.MathUtils.lerp(gl.toneMappingExposure, atmo.exposure, k * 0.65)
     }
   })
   return null
@@ -102,17 +168,55 @@ function ShinkaiWorld({
   tourActive,
   onTourEnd,
   onTourLabel,
+  dronePov,
+  telemetryRef,
+  dispenseEvent,
+  onCollectCan,
+  onSelectDiscovery,
+  drinkEffectEvent,
 }) {
+  const { gl } = useThree()
   const lightningRef = useRef(0)
   const scrollVelRef = useRef(0)
   const moonLightRef = useRef()
-  const cameraFxRef = useRef({
+  const hemiLightRef = useRef()
+  const rimLightRef = useRef()
+  const fogRef = useRef()
+  const bgRef = useRef()
+  const atmosphereRef = useRef(resolveAtmosphere(weather))
+  const localFxRef = useRef({
     shake: 0,
     pulse: 0,
     trainLeadX: -20,
     trainMidX: -36,
     tourProgress: 0,
+    droneX: -1.15,
+    droneY: 3.65,
+    droneZ: -0.4,
+    droneRotY: 0,
+    droneRotZ: 0,
+    droneAlt: 3.65,
+    droneSpeed: 0,
+    droneSpotX: -1.15,
+    droneSpotY: 0,
+    droneSpotZ: -2.5,
+    drinkEffect: { id: null, timer: 0, duration: 9.0 },
+    stormLightningPulse: 0,
   })
+  const cameraFxRef = telemetryRef || localFxRef
+
+  // Trigger temporary drink effects cleanly when App dispatches a new drink event
+  const lastDrinkSeqRef = useRef(0)
+  useEffect(() => {
+    if (!drinkEffectEvent || !drinkEffectEvent.seq) return
+    if (drinkEffectEvent.seq === lastDrinkSeqRef.current) return
+    lastDrinkSeqRef.current = drinkEffectEvent.seq
+    const fx = cameraFxRef.current
+    fx.drinkEffect = { id: drinkEffectEvent.id, timer: 9.0, duration: 9.0 }
+    if (drinkEffectEvent.id === 'storm') {
+      fx.stormLightningPulse = 0.98
+    }
+  }, [drinkEffectEvent, cameraFxRef])
 
   const fogColor = weather === 'storm' ? '#050612' : weather === 'drizzle' ? '#09071a' : '#0b081b'
   const fogDensity = weather === 'storm' ? 0.0205 : weather === 'drizzle' ? 0.0172 : 0.0148
@@ -122,8 +226,8 @@ function ShinkaiWorld({
   return (
     <>
       <RendererSync quality={quality} shadowLightRef={moonLightRef} />
-      <color attach="background" args={[fogColor]} />
-      <fogExp2 attach="fog" args={[fogColor, fogDensity]} />
+      <color ref={bgRef} attach="background" args={[fogColor]} />
+      <fogExp2 ref={fogRef} attach="fog" args={[fogColor, fogDensity]} />
 
       {/* Controlled moody procedural IBL environment map so dark metal & wet concrete keep rich contrast */}
       <Environment
@@ -214,11 +318,22 @@ function ShinkaiWorld({
         />
       </Environment>
 
-      <SkyDome weather={weather} lightningRef={lightningRef} />
-      <LightningController weather={weather} lightningRef={lightningRef} />
+      <SkyDome weather={weather} lightningRef={lightningRef} atmosphereRef={atmosphereRef} />
+      <LightningController weather={weather} lightningRef={lightningRef} cameraFxRef={cameraFxRef} />
+      <AtmosphereController
+        weather={weather}
+        atmosphereRef={atmosphereRef}
+        hemiRef={hemiLightRef}
+        moonRef={moonLightRef}
+        rimRef={rimLightRef}
+        fogRef={fogRef}
+        bgRef={bgRef}
+        gl={gl}
+      />
 
       {/* Grounded moody lighting: dark violet-indigo hemisphere + cool blue moonlight shadow key + crisp orange sunset rim */}
       <hemisphereLight
+        ref={hemiLightRef}
         args={['#3c3e98', '#180d22', weather === 'storm' ? 0.36 : weather === 'drizzle' ? 0.46 : 0.62]}
       />
       <directionalLight
@@ -240,6 +355,7 @@ function ShinkaiWorld({
       />
       {/* Warm orange sunset horizon rim aligned with sky uSunDir ([0.06, 0.14, -1.0]) */}
       <directionalLight
+        ref={rimLightRef}
         position={[3, 5.2, -26]}
         intensity={weather === 'storm' ? 0.18 : weather === 'drizzle' ? 0.42 : 0.92}
         color="#ff762e"
@@ -252,6 +368,12 @@ function ShinkaiWorld({
         activeInspect={activeInspect}
         onInspectVending={onInspectVending}
         onInspectBillboard={onInspectBillboard}
+        cameraFxRef={cameraFxRef}
+        atmosphereRef={atmosphereRef}
+        dronePov={dronePov}
+        dispenseEvent={dispenseEvent}
+        onCollectCan={onCollectCan}
+        onSelectDiscovery={onSelectDiscovery}
       />
       <SkylineAndTrain
         weather={weather}
@@ -259,6 +381,7 @@ function ShinkaiWorld({
         fogDensity={fogDensity}
         lightningRef={lightningRef}
         cameraFxRef={cameraFxRef}
+        atmosphereRef={atmosphereRef}
       />
       <SkyAnimations quality={quality} weather={weather} />
       <WeatherEffects quality={quality} weather={weather} scrollVelRef={scrollVelRef} />
@@ -267,6 +390,8 @@ function ShinkaiWorld({
         active={active}
         activeInspect={activeInspect}
         tourActive={tourActive}
+        dronePov={dronePov}
+        cameraFxRef={cameraFxRef}
       />
       <CameraRig
         pointerRef={pointerRef}
@@ -274,6 +399,7 @@ function ShinkaiWorld({
         active={active}
         activeInspect={activeInspect}
         tourActive={tourActive}
+        dronePov={dronePov}
         onTourEnd={onTourEnd}
         onTourLabel={onTourLabel}
         cameraFxRef={cameraFxRef}
@@ -323,6 +449,12 @@ export default function ShinkaiScene({
   tourActive = false,
   onTourEnd,
   onTourLabel,
+  dronePov = false,
+  telemetryRef,
+  dispenseEvent = null,
+  onCollectCan,
+  onSelectDiscovery,
+  drinkEffectEvent = null,
 }) {
   const reduced = usePrefersReducedMotion()
   const visible = usePageVisible()
@@ -386,6 +518,12 @@ export default function ShinkaiScene({
               tourActive={tourActive}
               onTourEnd={onTourEnd}
               onTourLabel={onTourLabel}
+              dronePov={dronePov}
+              telemetryRef={telemetryRef}
+              dispenseEvent={dispenseEvent}
+              onCollectCan={onCollectCan}
+              onSelectDiscovery={onSelectDiscovery}
+              drinkEffectEvent={drinkEffectEvent}
             />
           </Suspense>
         </Canvas>

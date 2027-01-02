@@ -134,7 +134,7 @@ export default function Hero({
               >
                 ANIME 129+
               </button>
-              <span className="text-[#d7e5f8]/58">· E Vending · T Tour</span>
+              <span className="text-[#d7e5f8]/58">· C Drone · E Vending · T Tour</span>
             </motion.div>
             </motion.div>
           </div>

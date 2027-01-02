@@ -3,8 +3,15 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
 // Miniature Shinkai scout drone that glides smoothly toward the cursor, banks into turns,
-// and casts a soft dynamic spotlight across the rooftop floor and props.
-export default function CompanionDrone({ pointerRef, active, activeInspect = null, tourActive = false }) {
+// publishes live telemetry & spotlight coords, and supports interactive Drone POV.
+export default function CompanionDrone({
+  pointerRef,
+  active,
+  activeInspect = null,
+  tourActive = false,
+  dronePov = false,
+  cameraFxRef,
+}) {
   const { scene } = useThree()
   const groupRef = useRef()
   const ringRef = useRef()
@@ -43,7 +50,15 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
     let spotAimY = 0.0
     let spotAimZ = -2.4 - py * 3.4
 
-    if (activeInspect === 'vending') {
+    if (dronePov) {
+      // Smooth interactive steering across the rooftop deck so user can sweep spotlight over discoveries
+      targetX = px * 5.6 + Math.sin(t * 0.38) * 1.35
+      targetY = 2.85 - py * 0.95 + Math.sin(t * 1.15) * 0.16
+      targetZ = -1.6 + py * 1.4 + Math.cos(t * 0.31) * 1.25
+      spotAimX = targetX + px * 2.1
+      spotAimY = 0.0
+      spotAimZ = targetZ - 3.6 + py * 1.1
+    } else if (activeInspect === 'vending') {
       targetX = 5.6 + Math.sin(t * 0.7) * 0.25
       targetY = 2.65 + Math.sin(t * 1.4) * 0.12
       targetZ = -5.0 + Math.cos(t * 0.6) * 0.2
@@ -51,7 +66,6 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
       spotAimY = 0.8
       spotAimZ = -6.2
     } else if (activeInspect === 'devlab') {
-      // Hover politely left-high so DEV.LAB face remains fully unobstructed
       targetX = -0.85 + Math.sin(t * 0.65) * 0.18
       targetY = 3.85 + Math.sin(t * 1.3) * 0.12
       targetZ = -7.6 + Math.cos(t * 0.55) * 0.16
@@ -59,7 +73,6 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
       spotAimY = 2.8
       spotAimZ = -9.85
     } else if (activeInspect === 'anime') {
-      // Hover right-high beside ANIME 129+ billboard
       targetX = 8.05 + Math.sin(t * 0.65) * 0.18
       targetY = 3.75 + Math.sin(t * 1.3) * 0.12
       targetZ = -7.2 + Math.cos(t * 0.55) * 0.16
@@ -74,24 +87,51 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
       spotAimZ = -6.2
     }
 
+    // Enforce safe rooftop bounds so the drone never clips props, parapet, kiosk, or floor
+    targetX = THREE.MathUtils.clamp(targetX, -5.8, 6.2)
+    targetY = THREE.MathUtils.clamp(targetY, 1.75, 5.4)
+    targetZ = THREE.MathUtils.clamp(targetZ, -8.8, 2.2)
+
     const prevX = pos.current.x
-    pos.current.x = THREE.MathUtils.damp(pos.current.x, targetX, 3.0, dt)
-    pos.current.y = THREE.MathUtils.damp(pos.current.y, targetY, 3.0, dt)
-    pos.current.z = THREE.MathUtils.damp(pos.current.z, targetZ, 2.5, dt)
+    const prevY = pos.current.y
+    const prevZ = pos.current.z
+    pos.current.x = THREE.MathUtils.damp(pos.current.x, targetX, dronePov ? 2.6 : 3.0, dt)
+    pos.current.y = THREE.MathUtils.damp(pos.current.y, targetY, dronePov ? 2.6 : 3.0, dt)
+    pos.current.z = THREE.MathUtils.damp(pos.current.z, targetZ, dronePov ? 2.2 : 2.5, dt)
 
     const vx = (pos.current.x - prevX) / Math.max(dt, 0.001)
+    const vy = (pos.current.y - prevY) / Math.max(dt, 0.001)
+    const vz = (pos.current.z - prevZ) / Math.max(dt, 0.001)
+    const speed = Math.hypot(vx, vy, vz)
+
     groupRef.current.position.copy(pos.current)
-    groupRef.current.rotation.z = THREE.MathUtils.clamp(-vx * 0.08, -0.4, 0.4)
+    const bankZ = THREE.MathUtils.clamp(-vx * 0.08, -0.4, 0.4)
+    groupRef.current.rotation.z = bankZ
     groupRef.current.rotation.y = THREE.MathUtils.damp(groupRef.current.rotation.y, px * 0.45 - 0.12, 4, dt)
     groupRef.current.rotation.x = THREE.MathUtils.damp(groupRef.current.rotation.x, py * 0.18 + 0.08, 4, dt)
 
-    // Sweep spotlight target across rooftop tar-gravel, cables, grates, and props
+    // Sweep spotlight target across rooftop tar-gravel, cables, grates, and hidden discoveries
     const groundX = THREE.MathUtils.clamp(spotAimX, -9.5, 9.5)
     const groundZ = THREE.MathUtils.clamp(spotAimZ, -10.0, 2.2)
     targetPos.current.x = THREE.MathUtils.damp(targetPos.current.x, groundX, 4.5, dt)
     targetPos.current.y = THREE.MathUtils.damp(targetPos.current.y, spotAimY, 4.5, dt)
     targetPos.current.z = THREE.MathUtils.damp(targetPos.current.z, groundZ, 4.5, dt)
     spotTarget.position.set(targetPos.current.x, targetPos.current.y, targetPos.current.z)
+
+    // Share live drone pose & spotlight coordinates with CameraRig, RooftopDiscoveries & HUD
+    if (cameraFxRef?.current) {
+      const fx = cameraFxRef.current
+      fx.droneX = pos.current.x
+      fx.droneY = pos.current.y
+      fx.droneZ = pos.current.z
+      fx.droneRotY = groupRef.current.rotation.y
+      fx.droneRotZ = bankZ
+      fx.droneAlt = pos.current.y
+      fx.droneSpeed = speed
+      fx.droneSpotX = targetPos.current.x
+      fx.droneSpotY = targetPos.current.y
+      fx.droneSpotZ = targetPos.current.z
+    }
 
     // Align subtle volumetric cone toward the ground target
     if (coneRef.current) {
@@ -100,8 +140,8 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
       const dz = targetPos.current.z - pos.current.z
       const dist = Math.min(Math.hypot(dx, dy, dz), 6.2)
       coneRef.current.scale.set(1, dist / 4.2, 1)
-      coneRef.current.lookAt(targetPos.current.x, 0.0, targetPos.current.z)
-      coneRef.current.rotateX(Math.PI / 2)
+      coneRef.current.lookAt(targetPos.current.x, targetPos.current.y, targetPos.current.z)
+      coneRef.current.rotateX(-Math.PI / 2)
     }
 
     if (ringRef.current) {
@@ -158,14 +198,14 @@ export default function CompanionDrone({ pointerRef, active, activeInspect = nul
         penumbra={0.78}
         decay={1.6}
       />
-      {/* Faint volumetric scout cone */}
+      {/* Controlled cyan-white volumetric scout beam illuminating rooftop discoveries */}
       <group ref={coneRef} position={[0, -0.08, 0.22]}>
         <mesh position={[0, -2.1, 0]}>
-          <coneGeometry args={[1.6, 4.2, 20, 1, true]} />
+          <coneGeometry args={[1.45, 4.2, 20, 1, true]} />
           <meshBasicMaterial
-            color="#ffdca0"
+            color="#a8f0ff"
             transparent
-            opacity={0.018}
+            opacity={dronePov ? 0.085 : 0.042}
             depthWrite={false}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}

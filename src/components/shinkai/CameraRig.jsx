@@ -96,6 +96,7 @@ export default function CameraRig({
   active,
   activeInspect = null,
   tourActive = false,
+  dronePov = false,
   onTourEnd,
   onTourLabel,
   cameraFxRef,
@@ -122,6 +123,7 @@ export default function CameraRig({
   })
   const prevInspectRef = useRef(null)
   const prevTourRef = useRef(false)
+  const prevDroneRef = useRef(false)
   const tourElapsedRef = useRef(0)
   const lastTourLabelRef = useRef('')
 
@@ -194,12 +196,13 @@ export default function CameraRig({
     }
   }, [])
 
-  // Snapshot pose when entering inspect or tour mode
+  // Snapshot pose when entering inspect, tour, or drone POV mode
   useEffect(() => {
     const enteringInspect = !prevInspectRef.current && Boolean(activeInspect)
     const enteringTour = !prevTourRef.current && tourActive
+    const enteringDrone = !prevDroneRef.current && dronePov
 
-    if (enteringInspect || enteringTour) {
+    if (enteringInspect || enteringTour || enteringDrone) {
       introCancelled.current = true
       savedPoseRef.current.pos.copy(basePos.current)
       savedPoseRef.current.look.copy(baseLook.current)
@@ -211,7 +214,8 @@ export default function CameraRig({
     }
     prevInspectRef.current = activeInspect
     prevTourRef.current = tourActive
-  }, [activeInspect, tourActive])
+    prevDroneRef.current = dronePov
+  }, [activeInspect, tourActive, dronePov])
 
   const sampleSectionPose = (scrollY, outPos, outLook) => {
     const anchors = anchorsRef.current
@@ -306,6 +310,20 @@ export default function CameraRig({
       if (te >= TOUR_DURATION) {
         onTourEnd?.()
       }
+    } else if (dronePov && cameraFxRef?.current) {
+      // Smooth behind-and-above follow camera tracking actual drone position & spotlight aim
+      const fx = cameraFxRef.current
+      const dx = fx.droneX ?? -1.15
+      const dy = fx.droneY ?? 3.65
+      const dz = fx.droneZ ?? -0.4
+      const sx = fx.droneSpotX ?? dx
+      const sz = fx.droneSpotZ ?? dz - 3.6
+
+      tmpPos.set(dx - Math.sin(fx.droneRotY || 0) * 1.15, Math.min(5.9, dy + 0.92), dz + 2.65)
+      tmpLook.set(THREE.MathUtils.lerp(dx, sx, 0.65), Math.max(0.25, dy * 0.35), THREE.MathUtils.lerp(dz - 2.6, sz, 0.62))
+      targetFov = 50
+      dampRate = 4.2
+      allowBreathing = true
     } else if (activeInspect && INSPECT_POSES[activeInspect]) {
       const pose = INSPECT_POSES[activeInspect]
       tmpPos.copy(pose.pos)

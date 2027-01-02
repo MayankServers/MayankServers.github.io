@@ -27,6 +27,7 @@ import {
   MaintenanceLadder,
   VentilationStack,
 } from './RooftopProps.jsx'
+import RooftopDiscoveries from './RooftopDiscoveries.jsx'
 
 function buildCableGeo(spans, segments = 12, radius = 0.018) {
   const positions = []
@@ -592,6 +593,12 @@ export default function RooftopEnvironment({
   activeInspect = null,
   onInspectVending,
   onInspectBillboard,
+  cameraFxRef,
+  atmosphereRef,
+  dronePov = false,
+  dispenseEvent = null,
+  onCollectCan,
+  onSelectDiscovery,
 }) {
   const concreteMaps = useMemo(() => createTarGravelMaps(), [])
   const rippleDistortTex = useMemo(() => createPuddleRippleNormalMap(), [])
@@ -708,7 +715,14 @@ export default function RooftopEnvironment({
   const vendStripLeftRef = useRef()
   const vendStripRightRef = useRef()
   const vendScreenMatRef = useRef()
+  const puddleMatRef = useRef()
   const windRef = useRef(0.25)
+  const tmpPuddleCol = useMemo(() => new THREE.Color('#101326'), [])
+  const tmpVendCol = useMemo(() => new THREE.Color('#ff8fe0'), [])
+  const vendBaseCol = useMemo(() => new THREE.Color('#ff8fe0'), [])
+  const matchaTint = useMemo(() => new THREE.Color('#16b87c'), [])
+  const coralTint = useMemo(() => new THREE.Color('#ff823d'), [])
+  const stormTint = useMemo(() => new THREE.Color('#1eaaff'), [])
 
   useEffect(() => {
     rippleUniforms.uOnlyRings.value = isHigh ? 1.0 : 0.0
@@ -741,20 +755,35 @@ export default function RooftopEnvironment({
     }
   }, [concreteMaps, rippleDistortTex, wallMaps, metalMaps, contactTex, haloTex])
 
-  const targetRipple = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.72 : 0.34
-  windRef.current = weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.45 : 0.22
-
-  useFrame((state) => {
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
+    const atmo = atmosphereRef?.current
+    const stormTarget = atmo ? atmo.storm : weather === 'storm' ? 1.0 : 0.0
+    const drizzleTarget = atmo ? atmo.drizzle : weather === 'drizzle' ? 1.0 : 0.0
+    const rippleTarget = atmo ? 0.25 + (atmo.rainLevel || 0) * 0.75 : weather === 'storm' ? 1.0 : weather === 'drizzle' ? 0.72 : 0.34
+    windRef.current = 0.2 + stormTarget * 0.8 + drizzleTarget * 0.25
+
     rippleUniforms.uTime.value = t
-    rippleUniforms.uIntensity.value = THREE.MathUtils.lerp(rippleUniforms.uIntensity.value, targetRipple, 0.04)
-    rippleUniforms.uStorm.value = THREE.MathUtils.lerp(rippleUniforms.uStorm.value, weather === 'storm' ? 1.0 : 0.0, 0.04)
-    rippleUniforms.uDrizzle.value = THREE.MathUtils.lerp(rippleUniforms.uDrizzle.value, weather === 'drizzle' ? 1.0 : 0.0, 0.04)
+    rippleUniforms.uIntensity.value = THREE.MathUtils.lerp(rippleUniforms.uIntensity.value, rippleTarget, 0.04)
+    rippleUniforms.uStorm.value = THREE.MathUtils.lerp(rippleUniforms.uStorm.value, stormTarget, 0.04)
+    rippleUniforms.uDrizzle.value = THREE.MathUtils.lerp(rippleUniforms.uDrizzle.value, drizzleTarget, 0.04)
     rippleUniforms.uLightning.value = lightningRef?.current || 0
 
     // Gently scroll puddle distortion map so reflected neons, signs & clouds ripple organically
-    const drift = weather === 'storm' ? 0.042 : weather === 'drizzle' ? 0.024 : 0.012
+    const drift = 0.012 + drizzleTarget * 0.012 + stormTarget * 0.03
     rippleDistortTex.offset.set(t * drift, t * drift * 0.63)
+
+    // Temporary vending-drink environmental reactions (smoothly fade back to weather preset)
+    const fx = cameraFxRef?.current
+    let drinkMix = 0
+    let drinkId = null
+    if (fx?.drinkEffect && fx.drinkEffect.timer > 0) {
+      fx.drinkEffect.timer = Math.max(0, fx.drinkEffect.timer - dt)
+      const dur = fx.drinkEffect.duration || 9.0
+      drinkMix = Math.min(1, fx.drinkEffect.timer / Math.min(2.2, dur))
+      drinkId = fx.drinkEffect.id
+    }
 
     if (beaconRef.current) {
       beaconRef.current.intensity = 0.6 + Math.pow(Math.max(0, Math.sin(t * 1.45)), 3) * 2.4
@@ -774,17 +803,33 @@ export default function RooftopEnvironment({
       flick = 0.96 + 0.04 * Math.sin(t * 2.3)
     }
 
+    const activeTint = drinkId === 'matcha' ? matchaTint : drinkId === 'coral' ? coralTint : drinkId === 'storm' ? stormTint : null
     if (vendLightRef.current) {
-      vendLightRef.current.intensity = 4.6 * flick
+      tmpVendCol.copy(vendBaseCol)
+      if (activeTint) tmpVendCol.lerp(activeTint, drinkMix * 0.9)
+      vendLightRef.current.color.lerp(tmpVendCol, 0.12)
+      const pulseBoost = activeTint ? drinkMix * (drinkId === 'storm' ? 4.2 + Math.sin(t * 14) * 1.2 : 2.8) : 0
+      vendLightRef.current.intensity = (4.6 + pulseBoost) * flick
+    }
+    if (puddleMatRef.current) {
+      tmpPuddleCol.set(atmo?.puddleTint || '#101326')
+      if (drinkId === 'matcha') tmpPuddleCol.lerp(matchaTint, drinkMix * 0.55)
+      else if (drinkId === 'coral') tmpPuddleCol.lerp(coralTint, drinkMix * 0.42)
+      else if (drinkId === 'storm') tmpPuddleCol.lerp(stormTint, drinkMix * 0.52)
+      puddleMatRef.current.color.lerp(tmpPuddleCol, 0.08)
     }
     if (vendStripLeftRef.current) {
-      vendStripLeftRef.current.color.copy(neonCyanBase).multiplyScalar(0.95 + 0.05 * Math.sin(t * 1.9))
+      vendStripLeftRef.current.color.copy(neonCyanBase)
+      if (activeTint) vendStripLeftRef.current.color.lerp(activeTint, drinkMix * 0.75)
+      vendStripLeftRef.current.color.multiplyScalar(0.95 + 0.05 * Math.sin(t * 1.9))
     }
     if (vendStripRightRef.current) {
-      vendStripRightRef.current.color.copy(neonCoralBase).multiplyScalar(flick)
+      vendStripRightRef.current.color.copy(neonCoralBase)
+      if (activeTint) vendStripRightRef.current.color.lerp(activeTint, drinkMix * 0.75)
+      vendStripRightRef.current.color.multiplyScalar(flick)
     }
     if (vendScreenMatRef.current) {
-      vendScreenMatRef.current.emissiveIntensity = 0.88 * (0.94 + 0.06 * flick)
+      vendScreenMatRef.current.emissiveIntensity = 0.88 * (0.94 + 0.06 * flick) + drinkMix * 0.35
     }
   })
 
@@ -811,6 +856,7 @@ export default function RooftopEnvironment({
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -2]}>
           <planeGeometry args={[46, 26]} />
           <MeshReflectorMaterial
+            ref={puddleMatRef}
             key="puddle-refl-high"
             resolution={512}
             blur={[4, 18]}
@@ -1063,6 +1109,13 @@ export default function RooftopEnvironment({
         <pointLight position={[3.05, 1.85, 0.3]} color="#ff762e" intensity={9.5} distance={11.0} decay={2} />
       </group>
 
+      {/* Interactive hidden rooftop discoveries revealed by the companion drone spotlight */}
+      <RooftopDiscoveries
+        cameraFxRef={cameraFxRef}
+        dronePov={dronePov}
+        onSelectDiscovery={onSelectDiscovery}
+      />
+
       {/* Detailed 3D interactive Neo Delhi 2099 vending machine (real cans, bottles, cartons, glass, controls, NFC terminal) */}
       <VendingMachine
         position={[7.4, 0, -6.2]}
@@ -1075,6 +1128,8 @@ export default function RooftopEnvironment({
         vendScreenMatRef={vendScreenMatRef}
         neonCoralBase={neonCoralBase}
         neonCyanBase={neonCyanBase}
+        dispenseEvent={dispenseEvent}
+        onCollectCan={onCollectCan}
       />
 
       {/* Textured AC condenser units + realistic cool/warm sunset bounce lighting */}

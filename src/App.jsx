@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Navbar from './components/Navbar.jsx'
 import Hero from './components/Hero.jsx'
 import About from './components/About.jsx'
@@ -15,14 +15,17 @@ import LensRaindrops from './components/LensRaindrops.jsx'
 import RooftopTerminal from './components/RooftopTerminal.jsx'
 import VendingMachine from './components/VendingMachine.jsx'
 import BillboardInspectOverlay from './components/BillboardInspectOverlay.jsx'
+import DroneHudOverlay from './components/DroneHudOverlay.jsx'
 import useSmoothScroll from './hooks/useSmoothScroll.js'
 import { usePrefersReducedMotion, useQualityTier } from './hooks/useEnvironment.js'
 import { useSmoothPointerRef } from './hooks/useSmoothPointer.js'
 import { ambientAudio } from './utils/ambientAudio.js'
+import { WEATHER_MODES } from './utils/istTime.js'
 
 const ShinkaiScene = lazy(() => import('./components/shinkai/ShinkaiScene.jsx'))
-const WEATHER_ORDER = ['dusk', 'drizzle', 'storm']
+const WEATHER_ORDER = WEATHER_MODES
 const QUALITY_KEY = 'rooftop-quality-mode'
+const UNLOCKED_KEY = 'rooftop-unlocked-cmds-v1'
 
 function readInitialQuality(tier) {
   try {
@@ -32,6 +35,15 @@ function readInitialQuality(tier) {
     // ignore storage restrictions
   }
   return tier === 'high' ? 'high' : 'medium'
+}
+
+function readUnlockedCommands() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(UNLOCKED_KEY) || '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
 }
 
 function ShinkaiFallback({ weather = 'dusk' }) {
@@ -59,18 +71,83 @@ export default function App() {
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [activeInspect, setActiveInspect] = useState(null) // null | 'vending' | 'devlab' | 'anime'
   const [tourActive, setTourActive] = useState(false)
+  const [dronePov, setDronePov] = useState(false)
   const [tourLabel, setTourLabel] = useState('')
   const [soundOn, setSoundOn] = useState(false)
+  const [dispenseEvent, setDispenseEvent] = useState(null)
+  const [drinkEffectEvent, setDrinkEffectEvent] = useState(null)
+  const [activeDiscovery, setActiveDiscovery] = useState(null)
+  const [unlockedCommands, setUnlockedCommands] = useState(() => readUnlockedCommands())
+  const [pendingCommand, setPendingCommand] = useState(null)
+  const seqRef = useRef(0)
+
+  // Shared zero-re-render ref bridging Three.js telemetry & HUD polling
+  const telemetryRef = useRef({
+    shake: 0,
+    pulse: 0,
+    trainLeadX: -20,
+    trainMidX: -36,
+    tourProgress: 0,
+    droneX: -1.15,
+    droneY: 3.65,
+    droneZ: -0.4,
+    droneRotY: 0,
+    droneRotZ: 0,
+    droneAlt: 3.65,
+    droneSpeed: 0,
+    droneSpotX: -1.15,
+    droneSpotY: 0,
+    droneSpotZ: -2.5,
+    drinkEffect: { id: null, timer: 0, duration: 9.0 },
+    stormLightningPulse: 0,
+  })
   useSmoothScroll()
+
+  const unlockCommand = useCallback((cmd) => {
+    if (!cmd) return
+    setUnlockedCommands((prev) => {
+      if (prev.includes(cmd)) return prev
+      const next = [...prev, cmd]
+      try {
+        localStorage.setItem(UNLOCKED_KEY, JSON.stringify(next))
+      } catch {
+        // ignore storage restrictions
+      }
+      return next
+    })
+  }, [])
+
+  const triggerDispense3D = useCallback((payload) => {
+    seqRef.current += 1
+    setDispenseEvent({ ...payload, seq: seqRef.current })
+  }, [])
+
+  const triggerDrinkEffect = useCallback((id) => {
+    seqRef.current += 1
+    setDrinkEffectEvent({ id, seq: seqRef.current })
+  }, [])
+
+  const runTerminalCommand = useCallback((cmd) => {
+    setActiveDiscovery(null)
+    setActiveInspect(null)
+    setTourActive(false)
+    setDronePov(false)
+    setPendingCommand(cmd)
+    setTerminalOpen(true)
+  }, [])
 
   const clearOverlay = useCallback(() => {
     setActiveInspect(null)
     setTourActive(false)
+    setDronePov(false)
+    setActiveDiscovery(null)
   }, [])
 
   const openInspect = useCallback((id, toggle = false) => {
     setTourActive(false)
+    setDronePov(false)
     setTerminalOpen(false)
+    setActiveDiscovery(null)
     setActiveInspect((prev) => (toggle && prev === id ? null : id))
   }, [])
 
@@ -79,8 +156,23 @@ export default function App() {
       const next = !prev
       if (next) {
         setActiveInspect(null)
+        setDronePov(false)
         setTerminalOpen(false)
+        setActiveDiscovery(null)
         setTourLabel('01/07 · Rooftop Hero')
+      }
+      return next
+    })
+  }, [])
+
+  const toggleDronePov = useCallback(() => {
+    setDronePov((prev) => {
+      const next = !prev
+      ambientAudio.playDroneToggle(next)
+      if (next) {
+        setActiveInspect(null)
+        setTourActive(false)
+        setTerminalOpen(false)
       }
       return next
     })
@@ -93,6 +185,7 @@ export default function App() {
   const navigateToSection = useCallback((hash) => {
     setActiveInspect(null)
     setTourActive(false)
+    setDronePov(false)
     const target = document.querySelector(hash)
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -142,6 +235,11 @@ export default function App() {
     ambientAudio.setWeather(weather)
   }, [weather])
 
+  // Sync subtle procedural drone rotor hum with Drone POV & mute state
+  useEffect(() => {
+    ambientAudio.setDroneHum(dronePov && soundOn)
+  }, [dronePov, soundOn])
+
   // Stop cinematic tour automatically if user scrolls or touches manually
   useEffect(() => {
     if (!tourActive) return undefined
@@ -156,7 +254,7 @@ export default function App() {
     }
   }, [tourActive])
 
-  // Unified keyboard shortcuts: Ctrl+K / ` terminal, E vending, T tour, Esc exit inspect/tour
+  // Unified keyboard shortcuts: Ctrl+K / ` terminal, C drone POV, E vending, T tour, Esc exit mode
   useEffect(() => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName
@@ -169,6 +267,9 @@ export default function App() {
         e.preventDefault()
         clearOverlay()
         setTerminalOpen((v) => !v)
+      } else if (!inField && !terminalOpen && e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        toggleDronePov()
       } else if (!inField && !terminalOpen && e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         ambientAudio.playUiClick(520)
@@ -177,17 +278,17 @@ export default function App() {
         e.preventDefault()
         ambientAudio.playUiClick(640)
         toggleTour()
-      } else if (e.key === 'Escape' && !terminalOpen && (activeInspect || tourActive)) {
+      } else if (e.key === 'Escape' && !terminalOpen && (activeInspect || tourActive || dronePov || activeDiscovery)) {
         ambientAudio.playUiClick(460)
         clearOverlay()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [terminalOpen, activeInspect, tourActive, openInspect, toggleTour, clearOverlay])
+  }, [terminalOpen, activeInspect, tourActive, dronePov, activeDiscovery, openInspect, toggleTour, toggleDronePov, clearOverlay])
 
   const vendingOpen = activeInspect === 'vending'
-  const overlayBusy = Boolean(activeInspect) || tourActive
+  const overlayBusy = Boolean(activeInspect) || tourActive || dronePov
 
   return (
     <div className="relative isolate min-h-screen text-[#f4f7fb]">
@@ -202,6 +303,15 @@ export default function App() {
           tourActive={tourActive}
           onTourEnd={stopTour}
           onTourLabel={setTourLabel}
+          dronePov={dronePov}
+          telemetryRef={telemetryRef}
+          dispenseEvent={dispenseEvent}
+          onCollectCan={() => ambientAudio.playUiClick(780)}
+          onSelectDiscovery={(item) => {
+            unlockCommand(item.command)
+            setActiveDiscovery(item)
+          }}
+          drinkEffectEvent={drinkEffectEvent}
         />
       </Suspense>
 
@@ -222,6 +332,8 @@ export default function App() {
         onToggleSound={handleToggleSound}
         tourActive={tourActive}
         onToggleTour={toggleTour}
+        dronePov={dronePov}
+        onToggleDronePov={toggleDronePov}
         onClearOverlay={clearOverlay}
       />
 
@@ -247,6 +359,15 @@ export default function App() {
 
       <Footer />
 
+      <DroneHudOverlay
+        dronePov={dronePov}
+        onExitDronePov={() => setDronePov(false)}
+        telemetryRef={telemetryRef}
+        activeDiscovery={activeDiscovery}
+        onCloseDiscovery={() => setActiveDiscovery(null)}
+        onRunDiscoveryCommand={runTerminalCommand}
+      />
+
       <BillboardInspectOverlay
         activeInspect={activeInspect}
         onClose={() => setActiveInspect(null)}
@@ -258,7 +379,7 @@ export default function App() {
 
       <VendingMachine
         open={vendingOpen}
-        hideTrigger={activeInspect === 'devlab' || activeInspect === 'anime' || tourActive}
+        hideTrigger={activeInspect === 'devlab' || activeInspect === 'anime' || tourActive || dronePov}
         onToggle={() => openInspect('vending', true)}
         onClose={() => setActiveInspect(null)}
         weather={weather}
@@ -267,6 +388,10 @@ export default function App() {
           clearOverlay()
           setTerminalOpen(true)
         }}
+        onRunCommand={runTerminalCommand}
+        onDispense3D={triggerDispense3D}
+        onDrinkEffect={triggerDrinkEffect}
+        onUnlockCommand={unlockCommand}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
       />
@@ -280,6 +405,12 @@ export default function App() {
         onSetQuality={handleSetQuality}
         soundOn={soundOn}
         onToggleSound={handleToggleSound}
+        dronePov={dronePov}
+        onToggleDronePov={toggleDronePov}
+        onDrinkEffect={triggerDrinkEffect}
+        unlockedCommands={unlockedCommands}
+        pendingCommand={pendingCommand}
+        onClearPendingCommand={() => setPendingCommand(null)}
       />
     </div>
   )

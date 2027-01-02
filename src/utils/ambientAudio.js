@@ -263,6 +263,120 @@ class AmbientAudioEngine {
       /* ignore audio scheduling errors */
     }
   }
+
+  // Subtle continuous rotor hum modulated while in Drone POV (reuses single oscillator pair)
+  setDroneHum(active) {
+    if (!this.initialized || !this.ctx) return
+    try {
+      if (!this.droneHumGain) {
+        const oscA = this.ctx.createOscillator()
+        const oscB = this.ctx.createOscillator()
+        const lp = this.ctx.createBiquadFilter()
+        const gain = this.ctx.createGain()
+        oscA.type = 'sawtooth'
+        oscA.frequency.value = 116
+        oscB.type = 'triangle'
+        oscB.frequency.value = 232.5
+        lp.type = 'lowpass'
+        lp.frequency.value = 340
+        gain.gain.value = 0.0001
+        oscA.connect(lp)
+        oscB.connect(lp)
+        lp.connect(gain)
+        gain.connect(this.master)
+        oscA.start()
+        oscB.start()
+        this.droneHumGain = gain
+      }
+      const now = this.ctx.currentTime
+      const target = active && this.enabled ? Math.max(0.015, this.volumes.hum * 0.14) : 0.0001
+      this.droneHumGain.gain.cancelScheduledValues(now)
+      this.droneHumGain.gain.setTargetAtTime(target, now, 0.25)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  playDroneToggle(entering = true) {
+    if (!this.enabled || !this.initialized || this.volumes.ui <= 0.01) return
+    try {
+      const now = this.ctx.currentTime
+      const osc = this.ctx.createOscillator()
+      const gain = this.ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(entering ? 320 : 680, now)
+      osc.frequency.exponentialRampToValueAtTime(entering ? 840 : 280, now + 0.14)
+      gain.gain.setValueAtTime(this.volumes.ui * 0.09, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+      osc.connect(gain)
+      gain.connect(this.master)
+      osc.start(now)
+      osc.stop(now + 0.2)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // Mechanical solenoid release + metallic double-clink when a 3D can drops into the chute
+  playCanDispense() {
+    if (!this.enabled || !this.initialized || this.volumes.ui <= 0.01) return
+    try {
+      const now = this.ctx.currentTime
+      const vol = this.volumes.ui * 0.13
+      // Release thump
+      const thump = this.ctx.createOscillator()
+      const tg = this.ctx.createGain()
+      thump.type = 'sine'
+      thump.frequency.setValueAtTime(160, now)
+      thump.frequency.exponentialRampToValueAtTime(62, now + 0.12)
+      tg.gain.setValueAtTime(vol, now)
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.15)
+      thump.connect(tg)
+      tg.connect(this.master)
+      thump.start(now)
+      thump.stop(now + 0.16)
+
+      // Two metallic aluminum bounces at +0.52s and +0.69s
+      ;[0.52, 0.69].forEach((offset, idx) => {
+        const clink = this.ctx.createOscillator()
+        const cg = this.ctx.createGain()
+        clink.type = 'triangle'
+        clink.frequency.setValueAtTime(idx === 0 ? 1180 : 1420, now + offset)
+        clink.frequency.exponentialRampToValueAtTime(idx === 0 ? 740 : 920, now + offset + 0.08)
+        cg.gain.setValueAtTime(vol * (idx === 0 ? 0.72 : 0.42), now + offset)
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.11)
+        clink.connect(cg)
+        cg.connect(this.master)
+        clink.start(now + offset)
+        clink.stop(now + offset + 0.12)
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+
+  playDiscoveryReveal() {
+    if (!this.enabled || !this.initialized || this.volumes.ui <= 0.01) return
+    try {
+      const now = this.ctx.currentTime
+      const vol = this.volumes.ui * 0.08
+      ;[587.33, 880, 1174.66].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator()
+        const gain = this.ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(freq, now + idx * 0.055)
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.055)
+        gain.gain.linearRampToValueAtTime(vol, now + idx * 0.055 + 0.018)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.32)
+        osc.connect(gain)
+        gain.connect(this.master)
+        osc.start(now + idx * 0.055)
+        osc.stop(now + idx * 0.055 + 0.35)
+      })
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 export const ambientAudio = new AmbientAudioEngine()

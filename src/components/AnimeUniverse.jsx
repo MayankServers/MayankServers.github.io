@@ -92,6 +92,7 @@ function DetailModal({ entry, onClose }) {
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[#080d18]/85 p-4 backdrop-blur-md"
       onClick={onClose}
+      data-lenis-prevent
       role="dialog"
       aria-modal="true"
       aria-label={`${entry.title} details`}
@@ -102,7 +103,8 @@ function DetailModal({ entry, onClose }) {
         exit={{ opacity: 0, y: 24, scale: 0.96 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="dusk-panel glow-border relative grid max-h-[85vh] w-full max-w-2xl gap-6 overflow-y-auto rounded-3xl p-6 sm:grid-cols-[200px_1fr] sm:p-8"
+        data-lenis-prevent
+        className="dusk-panel glow-border relative grid max-h-[85vh] w-full max-w-2xl gap-6 overflow-y-auto overscroll-contain rounded-3xl p-6 sm:grid-cols-[200px_1fr] sm:p-8"
       >
         <button
           onClick={onClose}

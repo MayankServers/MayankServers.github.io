@@ -186,9 +186,17 @@ export function VendingMachine({
   vendScreenMatRef,
   neonCoralBase,
   neonCyanBase,
+  dispenseEvent = null,
+  onCollectCan,
 }) {
   const marqueeTex = useMemo(() => createVendingMarqueeTexture(), [])
   const nfcTex = useMemo(() => createNfcTerminalTexture(), [])
+  const dispCanGroupRef = useRef()
+  const dispCanMatRef = useRef()
+  const dispBandMatRef = useRef()
+  const dispGlowRef = useRef()
+  const bayHighlightRef = useRef()
+  const animStateRef = useRef({ seq: 0, t: 0, active: false, startX: -0.06, color: '#38f2a8', band: '#d3f9e6' })
 
   const bottleGeo = useMemo(() => {
     const pts = [
@@ -211,6 +219,86 @@ export function VendingMachine({
       bottleGeo.dispose()
     }
   }, [marqueeTex, nfcTex, bottleGeo])
+
+  useEffect(() => {
+    if (!dispenseEvent || !dispenseEvent.seq) return
+    if (dispenseEvent.seq === animStateRef.current.seq) return
+    const shelfSlot = SHELF_ITEMS.cans[dispenseEvent.slot ?? 3] || SHELF_ITEMS.cans[3]
+    animStateRef.current = {
+      seq: dispenseEvent.seq,
+      t: 0,
+      active: true,
+      startX: -0.1 + shelfSlot.x,
+      color: dispenseEvent.color || shelfSlot.color,
+      band: dispenseEvent.band || shelfSlot.band,
+    }
+    if (dispCanMatRef.current) {
+      dispCanMatRef.current.color.set(animStateRef.current.color)
+      dispCanMatRef.current.emissive.set(animStateRef.current.color)
+    }
+    if (dispBandMatRef.current) {
+      dispBandMatRef.current.color.set(animStateRef.current.band)
+      dispBandMatRef.current.emissive.set(animStateRef.current.band)
+    }
+    if (dispGlowRef.current) {
+      dispGlowRef.current.color.set(animStateRef.current.color)
+    }
+    if (bayHighlightRef.current) {
+      bayHighlightRef.current.material.color.set(animStateRef.current.color)
+      bayHighlightRef.current.position.x = animStateRef.current.startX
+    }
+  }, [dispenseEvent])
+
+  useFrame((state, delta) => {
+    const a = animStateRef.current
+    const g = dispCanGroupRef.current
+    if (!g) return
+    if (!a.active) {
+      g.visible = false
+      if (bayHighlightRef.current) bayHighlightRef.current.visible = false
+      return
+    }
+    const dt = Math.min(delta, 0.05)
+    a.t += dt
+    g.visible = true
+
+    if (a.t < 0.30) {
+      // Phase 1: Highlight slot & slide selected can forward off shelf
+      const u = a.t / 0.30
+      const ease = 1 - Math.pow(1 - u, 3)
+      g.position.set(a.startX, 1.675, THREE.MathUtils.lerp(0.22, 0.37, ease))
+      g.rotation.set(0, 0, ease * 0.14)
+      if (bayHighlightRef.current) {
+        bayHighlightRef.current.visible = true
+        bayHighlightRef.current.material.opacity = 0.72 * (0.65 + 0.35 * Math.sin(a.t * 28))
+      }
+      if (dispGlowRef.current) dispGlowRef.current.intensity = 2.0 + u * 2.0
+    } else if (a.t < 0.66) {
+      // Phase 2: Gravity drop down dispenser channel into pickup chute
+      const u = (a.t - 0.30) / 0.36
+      const grav = u * u
+      g.position.set(
+        THREE.MathUtils.lerp(a.startX, -0.1, u * 0.85),
+        THREE.MathUtils.lerp(1.675, 0.33, grav),
+        THREE.MathUtils.lerp(0.37, 0.455, u)
+      )
+      g.rotation.set(grav * 1.45, u * 1.2, 0.14 + u * 1.1)
+      if (bayHighlightRef.current) bayHighlightRef.current.visible = false
+      if (dispGlowRef.current) dispGlowRef.current.intensity = 4.2
+    } else if (a.t < 1.18) {
+      // Phase 3: Damped physical bounce & roll settle inside chute tray
+      const u = (a.t - 0.66) / 0.52
+      const bounce = Math.abs(Math.sin(u * Math.PI * 2.2)) * Math.exp(-u * 4.2) * 0.14
+      g.position.set(-0.1, 0.33 + bounce, 0.455 + u * 0.04)
+      g.rotation.set(Math.PI * 0.46, 0.25 + Math.sin(u * 8) * 0.12 * (1 - u), Math.PI * 0.48)
+      if (dispGlowRef.current) dispGlowRef.current.intensity = 3.6
+    } else {
+      // Settled glowing collectible can resting inside the pickup chute
+      g.position.set(-0.1, 0.33 + Math.sin(state.clock.elapsedTime * 3.0) * 0.008, 0.495)
+      g.rotation.set(Math.PI * 0.46, 0.25 + Math.sin(state.clock.elapsedTime * 1.4) * 0.1, Math.PI * 0.48)
+      if (dispGlowRef.current) dispGlowRef.current.intensity = 2.6 + Math.sin(state.clock.elapsedTime * 4.0) * 0.8
+    }
+  })
 
   return (
     <group
@@ -528,6 +616,54 @@ export function VendingMachine({
           <boxGeometry args={[0.78, 0.16, 0.018]} />
           <meshStandardMaterial color="#4c596e" roughness={0.36} metalness={0.84} />
         </mesh>
+      </group>
+
+      {/* Animated slot selection highlight ring */}
+      <mesh ref={bayHighlightRef} visible={false} position={[-0.16, 1.675, 0.36]}>
+        <planeGeometry args={[0.14, 0.24]} />
+        <meshBasicMaterial color="#38f2a8" transparent opacity={0} depthWrite={false} toneMapped={false} />
+      </mesh>
+
+      {/* Physically animated emissive 3D soda can (slides -> drops -> bounces -> settles -> click to collect) */}
+      <group
+        ref={dispCanGroupRef}
+        visible={false}
+        position={[-0.1, 0.33, 0.495]}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (animStateRef.current.active) {
+            animStateRef.current.active = false
+            onCollectCan?.(dispenseEvent)
+          }
+        }}
+      >
+        <mesh castShadow>
+          <cylinderGeometry args={[0.048, 0.048, 0.185, 16]} />
+          <meshStandardMaterial
+            ref={dispCanMatRef}
+            color="#38f2a8"
+            emissive="#38f2a8"
+            emissiveIntensity={1.15}
+            roughness={0.2}
+            metalness={0.72}
+          />
+        </mesh>
+        <mesh position={[0, 0.006, 0]}>
+          <cylinderGeometry args={[0.049, 0.049, 0.048, 16]} />
+          <meshStandardMaterial
+            ref={dispBandMatRef}
+            color="#d3f9e6"
+            emissive="#d3f9e6"
+            emissiveIntensity={0.85}
+            roughness={0.28}
+            metalness={0.4}
+          />
+        </mesh>
+        <mesh position={[0, 0.096, 0]}>
+          <cylinderGeometry args={[0.04, 0.046, 0.014, 14]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.18} metalness={0.95} />
+        </mesh>
+        <pointLight ref={dispGlowRef} color="#38f2a8" intensity={3.2} distance={3.2} decay={2} />
       </group>
 
       {/* ====== RIGHT CONTROL COLUMN: NFC Payment Terminal, Card Slot, Coin Return & Keypad ====== */}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Github, Mail, MessageCircle, Menu, X, Terminal, CloudRain, Sun, CloudLightning, Volume2, VolumeX, Film, Square,
+  Github, Mail, MessageCircle, Menu, X, Terminal, CloudRain, Sun, CloudLightning, Volume2, VolumeX, Film, Square, Crosshair, Clock,
 } from 'lucide-react'
 import { profile } from '../data/content.js'
 import { ambientAudio } from '../utils/ambientAudio.js'
+import { getIstClockSnapshot } from '../utils/istTime.js'
 
 const allLinks = [
   { label: 'Home', href: '#home' },
@@ -16,17 +17,20 @@ const allLinks = [
   { label: 'Contact', href: '#contact' },
 ]
 
-function formatIstClock() {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date())
-  } catch {
-    return '--:--'
-  }
+function IstClockBadge() {
+  const [snap, setSnap] = useState(() => getIstClockSnapshot())
+  useEffect(() => {
+    const id = setInterval(() => setSnap(getIstClockSnapshot()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <span
+      className="font-mono hidden text-[10px] tracking-[0.12em] text-[#ffd180]/85 sm:block"
+      title={`DEL // IST — ${snap.timeStr} · ${snap.dateStr}`}
+    >
+      DEL // IST {snap.timeStr}
+    </span>
+  )
 }
 
 export default function Navbar({
@@ -39,21 +43,17 @@ export default function Navbar({
   onToggleSound,
   tourActive = false,
   onToggleTour,
+  dronePov = false,
+  onToggleDronePov,
   onClearOverlay,
 }) {
   const [scrolled, setScrolled] = useState(false)
   const [scrollProg, setScrollProg] = useState(0)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState('home')
-  const [clock, setClock] = useState(formatIstClock)
   const [mixerOpen, setMixerOpen] = useState(false)
   const [volumes, setVolumes] = useState({ rain: 0.45, hum: 0.25, ui: 0.4 })
   const mixerRef = useRef(null)
-
-  useEffect(() => {
-    const id = setInterval(() => setClock(formatIstClock()), 15000)
-    return () => clearInterval(id)
-  }, [])
 
   useEffect(() => {
     const onScroll = () => {
@@ -98,7 +98,8 @@ export default function Navbar({
     return () => { document.body.style.overflow = '' }
   }, [open])
 
-  const WeatherIcon = weather === 'storm' ? CloudLightning : weather === 'drizzle' ? CloudRain : Sun
+  const WeatherIcon =
+    weather === 'storm' ? CloudLightning : weather === 'drizzle' ? CloudRain : weather === 'auto' ? Clock : Sun
   const updateVol = (ch, val) => {
     const num = Number(val)
     setVolumes((prev) => ({ ...prev, [ch]: num }))
@@ -134,9 +135,7 @@ export default function Navbar({
             <span className="font-display block text-sm font-semibold tracking-wide text-white">
               {profile.shortName}
             </span>
-            <span className="font-mono hidden text-[10px] tracking-[0.14em] text-[#ffd180]/80 sm:block">
-              DEL // {clock} IST
-            </span>
+            <IstClockBadge />
           </div>
         </a>
 
@@ -184,19 +183,40 @@ export default function Navbar({
             <span className="hidden sm:inline">{quality === 'high' ? 'HIGH' : 'MED'}</span>
           </button>
 
-          {/* Weather switcher */}
+          {/* Weather switcher (Dusk / Drizzle / Storm / Auto IST) */}
           <button
             type="button"
             onClick={() => {
               ambientAudio.playUiClick(540)
               onCycleWeather()
             }}
-            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10px] tracking-wider text-[#d7e5f8]/90 uppercase transition-all hover:border-[#ffd180]/45 hover:text-white"
-            title="Cycle rooftop weather (Dusk / Drizzle / Storm)"
-            aria-label={`Weather mode: ${weather}. Click to change.`}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all ${
+              weather === 'auto'
+                ? 'border-[#00e5ff]/45 bg-[#00e5ff]/12 text-[#8ef0ff] hover:border-[#00e5ff]/75'
+                : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/90 hover:border-[#ffd180]/45 hover:text-white'
+            }`}
+            title="Cycle lighting preset (Dusk / Drizzle / Storm / Auto IST)"
+            aria-label={`Weather mode: ${weather === 'auto' ? 'auto IST' : weather}. Click to change.`}
           >
-            <WeatherIcon size={13} className={weather === 'dusk' ? 'text-[#ffd180]' : 'text-[#67d5ff]'} />
-            <span className="hidden sm:inline">{weather}</span>
+            <WeatherIcon size={13} className={weather === 'dusk' ? 'text-[#ffd180]' : weather === 'auto' ? 'text-[#00e5ff]' : 'text-[#67d5ff]'} />
+            <span className="hidden sm:inline">{weather === 'auto' ? 'IST' : weather}</span>
+          </button>
+
+          {/* Interactive Drone POV toggle (C) */}
+          <button
+            type="button"
+            onClick={() => {
+              onToggleDronePov?.()
+            }}
+            aria-label={dronePov ? 'Exit drone POV' : 'Enter drone POV'}
+            title={dronePov ? 'Exit Drone POV (C / Esc)' : 'Enter Companion Drone POV (C)'}
+            className={`rounded-xl border p-2 transition-all ${
+              dronePov
+                ? 'border-[#00e5ff]/70 bg-[#00e5ff]/22 text-[#b9f6ff] shadow-[0_0_12px_rgba(0,229,255,0.3)]'
+                : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/80 hover:border-[#00e5ff]/55 hover:text-[#7ceeff]'
+            }`}
+          >
+            <Crosshair size={15} />
           </button>
 
           {/* Cinematic 15s Tour toggle */}

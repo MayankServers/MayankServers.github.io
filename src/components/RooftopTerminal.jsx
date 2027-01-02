@@ -21,10 +21,16 @@ export default function RooftopTerminal({
   onSetQuality,
   soundOn,
   onToggleSound,
+  dronePov = false,
+  onToggleDronePov,
+  onDrinkEffect,
+  unlockedCommands = [],
+  pendingCommand = null,
+  onClearPendingCommand,
 }) {
   const [history, setHistory] = useState([
-    { type: 'sys', text: 'SHINKAI ROOFTOP TERMINAL // v3.0 — DEL (IST)' },
-    { type: 'sys', text: 'Type "help" for available commands. Press Esc to close.' },
+    { type: 'sys', text: 'SHINKAI ROOFTOP TERMINAL // v4.0 — DEL (IST)' },
+    { type: 'sys', text: 'Type "help" for commands. Explore the rooftop & vending machine to unlock secrets.' },
   ])
   const [input, setInput] = useState('')
   const inputRef = useRef(null)
@@ -69,7 +75,9 @@ export default function RooftopTerminal({
         { type: 'out', text: '  skills              — Core technologies' },
         { type: 'out', text: `  anime <query>       — Search ${anime.length} watched anime titles` },
         { type: 'out', text: '  random              — Pick a random anime recommendation' },
-        { type: 'out', text: '  weather <mode>      — dusk | drizzle | storm' },
+        { type: 'out', text: '  weather <mode>      — dusk | drizzle | storm | auto' },
+        { type: 'out', text: '  drone               — Toggle Drone POV camera mode' },
+        { type: 'out', text: '  discoveries         — List unlocked secret commands' },
         { type: 'out', text: '  quality <mode>      — high | medium (3D renderer tier)' },
         { type: 'out', text: '  sound on | off      — Toggle ambient rain audio' },
         { type: 'out', text: '  goto <section>      — Jump to any section (home..contact)' },
@@ -106,12 +114,55 @@ export default function RooftopTerminal({
       push({ type: 'accent', text: `Tonight's pick: ${pick.title} (${pick.genres.join(', ')})` })
     } else if (lower === 'weather') {
       const mode = arg.toLowerCase()
-      if (['dusk', 'drizzle', 'storm'].includes(mode)) {
+      if (['dusk', 'drizzle', 'storm', 'auto'].includes(mode)) {
         onSetWeather(mode)
-        push({ type: 'accent', text: `Rooftop atmosphere shifted to: ${mode.toUpperCase()}` })
+        push({
+          type: 'accent',
+          text:
+            mode === 'auto'
+              ? 'Rooftop atmosphere synced to AUTO (India Standard Time).'
+              : `Rooftop atmosphere shifted to: ${mode.toUpperCase()}`,
+        })
       } else {
-        push({ type: 'warn', text: `Current: ${weather}. Choose: dusk | drizzle | storm` })
+        push({ type: 'warn', text: `Current: ${weather}. Choose: dusk | drizzle | storm | auto` })
       }
+    } else if (lower === 'drone') {
+      onToggleDronePov?.()
+      push({ type: 'accent', text: `Drone POV mode: ${dronePov ? 'OFF' : 'ON'} (Press C or Esc anytime)` })
+    } else if (lower === 'discoveries') {
+      if (!unlockedCommands.length) {
+        push({ type: 'out', text: 'No secrets unlocked yet. Dispense special drinks [E] or sweep the Drone Spotlight [C]!' })
+      } else {
+        push({ type: 'accent', text: `Unlocked commands (${unlockedCommands.length}): ${unlockedCommands.join(', ')}` })
+      }
+    } else if (lower === 'matcha') {
+      onDrinkEffect?.('matcha')
+      push(
+        { type: 'accent', text: '[DEV MATCHA // MINT PROTOCOL]' },
+        { type: 'out', text: 'Puddle reflections tinted emerald. Vending glow set to mint for ~9s.' }
+      )
+    } else if (lower === 'sunset') {
+      onDrinkEffect?.('coral')
+      push(
+        { type: 'accent', text: '[CORAL BREW // AMBER OVERDRIVE]' },
+        { type: 'out', text: 'Warm sunset amber wave washing across rooftop puddles & neon rails.' }
+      )
+    } else if (lower === 'thunder') {
+      onDrinkEffect?.('storm')
+      push(
+        { type: 'accent', text: '[STORM SODA // SURGE DISCHARGE]' },
+        { type: 'out', text: 'Distant lightning flash & electric-blue rooftop pulse triggered.' }
+      )
+    } else if (lower === 'egg') {
+      push(
+        { type: 'accent', text: '[NEO DELHI 2099 // DRAINAGE STENCIL]' },
+        { type: 'out', text: 'You found the rooftop easter egg! Try "matcha", "sunset", "thunder", or "drone".' }
+      )
+    } else if (lower === 'coords') {
+      push(
+        { type: 'accent', text: '[WAYPOINT // DEV.LAB]' },
+        { type: 'out', text: '28.6139° N, 77.2090° E — New Delhi, IN · Site: https://mayank.is-a.dev' }
+      )
     } else if (lower === 'quality') {
       const mode = arg.toLowerCase()
       if (mode === 'high' || mode === 'medium') {
@@ -151,6 +202,15 @@ export default function RooftopTerminal({
     }
   }
 
+  // Execute a command dispatched from VendingMachine or a rooftop discovery card
+  useEffect(() => {
+    if (open && pendingCommand) {
+      runCommand(pendingCommand)
+      onClearPendingCommand?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pendingCommand])
+
   return (
     <AnimatePresence>
       {open && (
@@ -159,6 +219,7 @@ export default function RooftopTerminal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
+          data-lenis-prevent
           className="fixed inset-0 z-[110] flex items-center justify-center bg-[#080d18]/75 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
@@ -170,6 +231,7 @@ export default function RooftopTerminal({
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
+            data-lenis-prevent
             className="dusk-panel hud-corners relative flex h-[min(78vh,520px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-[0_32px_90px_rgba(0,0,0,0.65)]"
           >
             {/* Header */}
@@ -190,7 +252,7 @@ export default function RooftopTerminal({
             </div>
 
             {/* Output buffer */}
-            <div ref={scrollRef} className="crt-surface flex-1 space-y-1.5 overflow-y-auto px-4 py-4 font-mono text-xs leading-relaxed">
+            <div ref={scrollRef} data-lenis-prevent className="crt-surface flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-4 py-4 font-mono text-xs leading-relaxed">
               {history.map((line, i) => (
                 <pre
                   key={i}
