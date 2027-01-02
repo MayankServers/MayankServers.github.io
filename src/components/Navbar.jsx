@@ -171,7 +171,7 @@ export default function Navbar({
               ambientAudio.playUiClick(590)
               onToggleQuality()
             }}
-            className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all ${
+            className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all sm:flex ${
               quality === 'ultra' || quality === 'high'
                 ? 'border-[#ff7a59]/35 bg-[#ff7a59]/10 text-[#ffd180] hover:border-[#ff7a59]/65'
                 : quality === 'low'
@@ -202,7 +202,7 @@ export default function Navbar({
               ambientAudio.playUiClick(540)
               onCycleWeather()
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all ${
+            className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 font-mono text-[10px] tracking-wider uppercase transition-all sm:px-2.5 ${
               weather === 'auto'
                 ? 'border-[#00e5ff]/45 bg-[#00e5ff]/12 text-[#8ef0ff] hover:border-[#00e5ff]/75'
                 : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/90 hover:border-[#ffd180]/45 hover:text-white'
@@ -239,8 +239,8 @@ export default function Navbar({
               onToggleTour?.()
             }}
             aria-label={tourActive ? 'Skip camera tour' : 'Watch 15-second camera tour'}
-            title={tourActive ? 'Skip Camera Tour (Esc / T)' : 'Watch 15s Camera Tour (T)'}
-            className={`rounded-xl border p-2 transition-all ${
+            title={tourActive ? 'Skip Camera Tour (Shift+T / Esc)' : 'Watch 15s Camera Tour (Shift+T)'}
+            className={`hidden rounded-xl border p-2 transition-all sm:inline-flex ${
               tourActive
                 ? 'border-[#ff762e]/60 bg-[#ff762e]/20 text-[#ffb86c]'
                 : 'border-white/10 bg-white/[0.04] text-[#d7e5f8]/80 hover:border-[#00e5ff]/55 hover:text-[#7ceeff]'
@@ -344,7 +344,7 @@ export default function Navbar({
 
       {/* Mobile menu */}
       <div
-        className={`dusk-panel absolute inset-x-3 top-full mt-2 overflow-hidden rounded-2xl transition-all duration-300 lg:hidden ${
+        className={`dusk-panel absolute inset-x-3 top-full mt-2 overflow-hidden rounded-2xl bg-[#071020]/95 backdrop-blur-xl transition-all duration-300 lg:hidden ${
           open ? 'max-h-[80vh] opacity-100' : 'pointer-events-none max-h-0 opacity-0'
         }`}
       >
@@ -362,6 +362,29 @@ export default function Navbar({
               </a>
             </li>
           ))}
+          <li className="mt-1 flex flex-wrap items-center gap-2 border-t border-white/10 px-4 pt-3 pb-1 sm:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                ambientAudio.playUiClick(590)
+                onToggleQuality()
+              }}
+              className="rounded-lg border border-[#00e5ff]/30 bg-[#00e5ff]/10 px-3 py-1.5 font-mono text-[10px] tracking-wider text-[#7ceeff] uppercase"
+            >
+              Quality: {quality === 'ultra' || quality === 'high' ? 'ULTRA' : quality === 'low' ? 'LOW' : 'BAL'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                ambientAudio.playUiClick(650)
+                setOpen(false)
+                onToggleTour?.()
+              }}
+              className="rounded-lg border border-[#ff7a59]/35 bg-[#ff7a59]/12 px-3 py-1.5 font-mono text-[10px] tracking-wider text-[#ffd180] uppercase"
+            >
+              {tourActive ? 'Skip Intro' : 'Cinematic Tour'}
+            </button>
+          </li>
           <li className="mt-1 flex items-center gap-4 border-t border-white/10 px-4 pt-3 pb-1 text-xs text-[#d7e5f8]/80">
             <a href={profile.github} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5">
               <Github size={15} /> GitHub

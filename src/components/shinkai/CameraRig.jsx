@@ -36,17 +36,19 @@ const INSPECT_POSES = {
   anime: { pos: new THREE.Vector3(4.62, 2.84, -4.85), look: new THREE.Vector3(5.55, 2.85, -9.25), fov: 38 },
 }
 
-// 15-second cinematic showcase tour waypoints
+// 15-second 9-beat cinematic introductory tour waypoints
 export const TOUR_DURATION = 15.0
 const TOUR_BEATS = [
-  { t: 0.0, label: '01/07 · Rooftop Hero', pos: [0.4, 2.35, 6.2], look: [0.0, 2.1, -14.0], fov: 46 },
-  { t: 2.2, label: '02/07 · Scout Drone', pos: [-2.2, 3.85, 2.0], look: [-0.9, 3.45, -4.2], fov: 43 },
-  { t: 4.5, label: '03/07 · DEV.LAB Billboard', pos: [1.32, 3.05, -5.3], look: [1.55, 3.05, -9.85], fov: 39 },
-  { t: 6.8, label: '04/07 · ANIME 129+', pos: [4.62, 2.84, -4.85], look: [5.55, 2.85, -9.25], fov: 39 },
-  { t: 9.1, label: '05/07 · Express Metro Flyby', pos: [0.1, 3.25, -12.6], look: [0.0, 2.8, -27.0], fov: 48, trackTrain: true },
-  { t: 11.4, label: '06/07 · Vending Dispenser', pos: [4.95, 1.66, -1.75], look: [7.45, 1.12, -6.2], fov: 40 },
-  { t: 13.4, label: '07/07 · Neo Delhi Skyline', pos: [-1.1, 3.85, 7.1], look: [0.2, 2.5, -18.0], fov: 48.5 },
-  { t: 15.0, label: '07/07 · Neo Delhi Skyline', pos: [0.4, 2.35, 6.2], look: [0.0, 2.1, -14.0], fov: 46 },
+  { t: 0.0, label: '01/09 · Wet Rooftop Deck', pos: [-0.8, 0.95, 2.2], look: [0.4, 0.65, -7.5], fov: 44 },
+  { t: 1.7, label: '02/09 · Neon Skyline Reveal', pos: [-0.2, 1.85, 4.4], look: [0.1, 2.9, -18.0], fov: 46 },
+  { t: 3.4, label: '03/09 · Rooftop Hero', pos: [0.4, 2.35, 6.2], look: [0.0, 2.1, -14.0], fov: 46 },
+  { t: 5.1, label: '04/09 · Scout Drone', pos: [-2.1, 3.75, 2.0], look: [-0.9, 3.4, -4.2], fov: 43 },
+  { t: 6.9, label: '05/09 · DEV.LAB Billboard', pos: [1.32, 3.05, -5.3], look: [1.55, 3.05, -9.85], fov: 39 },
+  { t: 8.6, label: '06/09 · ANIME 129+', pos: [4.62, 2.84, -4.85], look: [5.55, 2.85, -9.25], fov: 39 },
+  { t: 10.3, label: '07/09 · Express Metro Flyby', pos: [0.1, 3.25, -12.6], look: [0.0, 2.8, -27.0], fov: 48, trackTrain: true },
+  { t: 12.1, label: '08/09 · Vending Dispenser', pos: [4.95, 1.66, -1.75], look: [7.45, 1.12, -6.2], fov: 40 },
+  { t: 13.7, label: '09/09 · Neo Delhi Skyline', pos: [-1.1, 3.85, 7.1], look: [0.2, 2.5, -18.0], fov: 48.5 },
+  { t: 15.0, label: '09/09 · Neo Delhi Skyline', pos: [0.4, 2.35, 6.2], look: [0.0, 2.1, -14.0], fov: 46 },
 ]
 
 function easeOutCubic(x) {

@@ -48,8 +48,9 @@ function acFanOutlet(x, z, rotY) {
 
 export default function WeatherEffects({ quality = 'high', weather, scrollVelRef }) {
   const isHigh = quality === 'high'
-  const rainCount = isHigh ? 760 : 340
-  const splashCount = isHigh ? 44 : 22
+  const isLow = quality === 'low'
+  const rainCount = isHigh ? 760 : isLow ? 140 : 340
+  const splashCount = isHigh ? 44 : isLow ? 10 : 22
   const rainRef = useRef()
   const splashRef = useRef()
   const steamGroupRef = useRef()

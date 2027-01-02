@@ -488,7 +488,7 @@ export default function BillboardInspectOverlay({
               <div className="flex min-w-0 items-center gap-2.5">
                 <Film size={14} className="shrink-0 text-[#00e5ff]" />
                 <span className="truncate font-mono text-[11px] tracking-[0.12em] text-white uppercase">
-                  {tourLabel || '01/07 · Rooftop Hero'}
+                  {tourLabel || '01/09 · Wet Rooftop Deck'}
                 </span>
               </div>
               <button
@@ -499,7 +499,7 @@ export default function BillboardInspectOverlay({
                 }}
                 className="shrink-0 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] tracking-[0.12em] text-[#ffd180] uppercase transition-colors hover:border-[#ff762e]/60 hover:bg-[#ff762e]/20 hover:text-white"
               >
-                Skip Tour
+                Skip Intro
               </button>
             </div>
             <div className="mt-2.5 h-[2px] w-full overflow-hidden rounded-full bg-white/10">
